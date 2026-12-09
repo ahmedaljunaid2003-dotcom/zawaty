@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 600" fill="none">
+  <defs>
+    <radialGradient id="bg5" cx="50%" cy="45%" r="60%">
+      <stop offset="0%" stop-color="#1E2028"/>
+      <stop offset="100%" stop-color="#09090C"/>
+    </radialGradient>
+    <linearGradient id="gold5" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FCE8B2"/>
+      <stop offset="100%" stop-color="#9A7234"/>
+    </linearGradient>
+  </defs>
+  <rect width="600" height="600" fill="url(#bg5)"/>
+  <!-- Leather Journal -->
+  <rect x="155" y="130" width="230" height="340" rx="14" fill="#17171D" stroke="url(#gold5)" stroke-width="2"/>
+  <rect x="172" y="130" width="16" height="340" fill="#0E0E12"/>
+  <rect x="225" y="210" width="108" height="54" rx="4" stroke="url(#gold5)" stroke-width="1.2"/>
+  <!-- Gold Pen -->
+  <g transform="rotate(14 430 300)">
+    <rect x="415" y="140" width="22" height="270" rx="8" fill="#111115" stroke="url(#gold5)" stroke-width="2"/>
+    <path d="M415 410 L437 410 L426 455 Z" fill="url(#gold5)"/>
+    <rect x="415" y="210" width="22" height="12" fill="url(#gold5)"/>
+  </g>
+</svg>

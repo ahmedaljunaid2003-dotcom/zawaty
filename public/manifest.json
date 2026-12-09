@@ -1,0 +1,16 @@
+{
+  "name": "ذواتي | دار الهدايا والمنتجات الفاخرة",
+  "short_name": "ذواتي",
+  "description": "منصة ذواتي العالمية لتنسيق وطلب الهدايا الفاخرة والعطور الملكية",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#09090B",
+  "theme_color": "#C8A461",
+  "icons": [
+    {
+      "src": "/images/hero-gift-box.jpg",
+      "sizes": "512x512",
+      "type": "image/jpeg"
+    }
+  ]
+}

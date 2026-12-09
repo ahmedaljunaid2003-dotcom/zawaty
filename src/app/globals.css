@@ -1,0 +1,36 @@
+@import "tailwindcss";
+
+@theme inline {
+  --font-sans: var(--font-cairo), system-ui, sans-serif;
+  --font-serif: var(--font-amiri), Georgia, serif;
+}
+
+:root {
+  --obsidian: #09090b;
+  --obsidian-card: #111115;
+  --gold: #c8a461;
+  --gold-light: #f5dfaa;
+  --alabaster: #faf8f5;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: #09090b;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #2a251c;
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #c8a461;
+}

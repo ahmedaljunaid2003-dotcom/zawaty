@@ -1,0 +1,30 @@
+{
+  "name": "zawaty",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "node node_modules/next/dist/bin/next dev -p 3030",
+    "build": "node node_modules/next/dist/bin/next build",
+    "start": "node node_modules/next/dist/bin/next start -p 3030",
+    "lint": "eslint"
+  },
+  "engines": {
+    "node": "24.x"
+  },
+  "dependencies": {
+    "lucide-react": "^0.475.0",
+    "next": "16.5.1",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "zod": "^3.24.2"
+  },
+  "devDependencies": {
+    "@tailwindcss/turbopack": "4.3.3",
+    "@types/node": "^20",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "eslint": "^10",
+    "tailwindcss": "4.3.3",
+    "typescript": "^5"
+  }
+}

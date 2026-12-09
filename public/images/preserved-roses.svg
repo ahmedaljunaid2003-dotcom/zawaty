@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 600" fill="none">
+  <defs>
+    <radialGradient id="bg4" cx="50%" cy="45%" r="60%">
+      <stop offset="0%" stop-color="#2D161C"/>
+      <stop offset="100%" stop-color="#09090B"/>
+    </radialGradient>
+    <linearGradient id="brass" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#9A7234"/>
+      <stop offset="50%" stop-color="#F6E1AC"/>
+      <stop offset="100%" stop-color="#8A6329"/>
+    </linearGradient>
+    <radialGradient id="rose" cx="50%" cy="40%" r="55%">
+      <stop offset="0%" stop-color="#C92A4A"/>
+      <stop offset="100%" stop-color="#580B1C"/>
+    </radialGradient>
+  </defs>
+  <rect width="600" height="600" fill="url(#bg4)"/>
+  <!-- Glass Dome -->
+  <path d="M180 430 L180 260 C180 160 420 160 420 260 L420 430 Z" fill="#FFFFFF" fill-opacity="0.06" stroke="#FFFFFF" stroke-opacity="0.35" stroke-width="2"/>
+  <path d="M205 250 C205 188 265 170 295 170" stroke="#FFFFFF" stroke-opacity="0.45" stroke-width="3" stroke-linecap="round"/>
+  <!-- Brass Pedestal -->
+  <rect x="160" y="430" width="280" height="36" rx="10" fill="url(#brass)"/>
+  <rect x="190" y="466" width="220" height="16" rx="6" fill="#6F4F1F"/>
+  <!-- Preserved Rose -->
+  <path d="M300 320 L300 430" stroke="#2D5A36" stroke-width="6" stroke-linecap="round"/>
+  <circle cx="300" cy="285" r="54" fill="url(#rose)"/>
+  <circle cx="282" cy="275" r="32" fill="#A51D39" opacity="0.85"/>
+  <circle cx="318" cy="278" r="30" fill="#8C142E" opacity="0.85"/>
+  <circle cx="300" cy="296" r="26" fill="#D83B5B" opacity="0.75"/>
+</svg>
