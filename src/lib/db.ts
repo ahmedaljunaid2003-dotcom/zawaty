@@ -332,6 +332,287 @@ function seedIfEmpty(db: DatabaseSync) {
     );
   }
 
+      { id: "cat-exec", slug: "executive-gifts", name_ar: "هدايا كبار الشخصيات", name_en: "Executive Gifts", sort_order: 5 },
+    ];
+
+    const insertCat = db.prepare(
+      "INSERT INTO categories (id, slug, name_ar, name_en, sort_order) VALUES (?, ?, ?, ?, ?)"
+    );
+    for (const c of categories) {
+      insertCat.run(c.id, c.slug, c.name_ar, c.name_en, c.sort_order);
+    }
+
+    const occasions = [
+      { id: "occ-all", slug: "all", name_ar: "جميع المناسبات", name_en: "All Occasions", sort_order: 0 },
+      { id: "occ-wedding", slug: "wedding", name_ar: "زفاف وملكة", name_en: "Weddings", sort_order: 1 },
+      { id: "occ-vip", slug: "vip", name_ar: "تهنئة وكبار الشخصيات", name_en: "VIP & Appreciation", sort_order: 2 },
+      { id: "occ-grad", slug: "graduation", name_ar: "تخرج ونجاح", name_en: "Graduation", sort_order: 3 },
+      { id: "occ-eid", slug: "eid", name_ar: "أعياد ومناسبات خاصة", name_en: "Eid & Celebrations", sort_order: 4 },
+    ];
+
+    const insertOcc = db.prepare(
+      "INSERT INTO occasions (id, slug, name_ar, name_en, sort_order) VALUES (?, ?, ?, ?, ?)"
+    );
+    for (const o of occasions) {
+      insertOcc.run(o.id, o.slug, o.name_ar, o.name_en, o.sort_order);
+    }
+
+    const packaging = [
+      {
+        id: "pkg-obsidian",
+        code: "OBSIDIAN_GOLD",
+        name_ar: "صندوق الأوبسيديان الأسود وشريط الذهب",
+        description_ar: "تغليف مخملي فاخر أسود مطفي مع ختم شمعي ذهبي وبطاقة قطنية",
+        swatch_hex: "#141417",
+        fee_minor: 4500,
+      },
+      {
+        id: "pkg-alabaster",
+        code: "ALABASTER_SILK",
+        name_ar: "صندوق المرمر العاجي والحرير",
+        description_ar: "ورق مقوى فرنسي بلون العاج مع شريط حرير شامبين",
+        swatch_hex: "#EAE2D3",
+        fee_minor: 3500,
+      },
+      {
+        id: "pkg-emerald",
+        code: "EMERALD_ROYAL",
+        name_ar: "تغليف الزمرد الملكي",
+        description_ar: "مخمل زمردي داكن مع لمسات برونزية وبطاقة إهداء مذهبة",
+        swatch_hex: "#123524",
+        fee_minor: 5500,
+      },
+      {
+        id: "pkg-classic",
+        code: "CLASSIC_SIGNATURE",
+        name_ar: "تغليف ذواتي الكلاسيكي (مجاني)",
+        description_ar: "تغليف أنيق بختم ذواتي مع بطاقة إهداء فاخرة",
+        swatch_hex: "#C8A461",
+        fee_minor: 0,
+      },
+    ];
+
+    const insertPkg = db.prepare(
+      "INSERT INTO gift_packaging_options (id, code, name_ar, description_ar, swatch_hex, fee_minor) VALUES (?, ?, ?, ?, ?, ?)"
+    );
+    for (const p of packaging) {
+      insertPkg.run(p.id, p.code, p.name_ar, p.description_ar, p.swatch_hex, p.fee_minor);
+    }
+
+    const products = [
+      {
+        id: "prod-1",
+        category_id: "cat-oud",
+        occasion_slug: "vip",
+        slug: "royal-oud-amber-elixir",
+        sku: "ZWT-OUD-001",
+        name_ar: "إكسير العود الملكي والعنبر",
+        name_en: "Royal Oud & Amber Elixir",
+        subtitle_ar: "زجاجة كريستال مقطوع يدوياً داخل صندوق خشب الجوز",
+        description_ar: "مزيج نادر من دهن العود الكمبودي المعتق والعنبر الأبيض مع نفحات الزعفران والورد الطائفي، مقدم في قارورة كريستالية فاخرة.",
+        product_type: "customizable",
+        price_minor: 89000,
+        compare_at_minor: 105000,
+        image_url: "/images/oud-perfume.jpg",
+        badge_ar: "الأكثر طلباً",
+        attributes_json: JSON.stringify({ volume: "100 مل", origin: "كمبوديا والطائف", engraving: true }),
+        stock_qty: 42,
+        is_featured: 1,
+        rating_avg: 4.98,
+        rating_count: 184,
+      },
+      {
+        id: "prod-2",
+        category_id: "cat-boxes",
+        occasion_slug: "wedding",
+        slug: "sovereign-obsidian-gift-trunk",
+        sku: "ZWT-BOX-002",
+        name_ar: "صندوق ذواتي السيادي الكامل",
+        name_en: "Zawaty Sovereign Gift Trunk",
+        subtitle_ar: "باقة متكاملة: عطر عود + مبخرة نحاسية + شوكولاتة مذهبة",
+        description_ar: "صندوق هدايا استثنائي يجمع بين الفخامة والذوق الرفيع، مصمم خصيصاً للمناسبات الكبرى والزفاف وتكريم الشخصيات الهامة.",
+        product_type: "bundle",
+        price_minor: 145000,
+        compare_at_minor: 169000,
+        image_url: "/images/sovereign-box.jpg",
+        badge_ar: "إصدار حصري",
+        attributes_json: JSON.stringify({ pieces: "4 قطع فاخرة", box_material: "مخمل وخشب", engraving: true }),
+        stock_qty: 18,
+        is_featured: 1,
+        rating_avg: 5.0,
+        rating_count: 96,
+      },
+      {
+        id: "prod-3",
+        category_id: "cat-sweets",
+        occasion_slug: "eid",
+        slug: "belgian-gold-praline-collection",
+        sku: "ZWT-SWT-003",
+        name_ar: "مجموعة البرالين البلجيكي وورق الذهب",
+        name_en: "Belgian Gold Praline Collection",
+        subtitle_ar: "36 قطعة محضرة يدوياً بنكهات الهيل والقهوة العربية والفستق",
+        description_ar: "شوكولاتة بلجيكية فاخرة محشوة بأجود أنواع التمور الملكية والمكسرات المحمصة، مزينة برقائق الذهب الصالح للأكل.",
+        product_type: "single",
+        price_minor: 36000,
+        compare_at_minor: null,
+        image_url: "/images/artisan-chocolates.jpg",
+        badge_ar: "جديد الموسم",
+        attributes_json: JSON.stringify({ pieces: "36 قطعة", weight: "650 جم", allergens: "مكسرات" }),
+        stock_qty: 85,
+        is_featured: 1,
+        rating_avg: 4.92,
+        rating_count: 241,
+      },
+      {
+        id: "prod-4",
+        category_id: "cat-roses",
+        occasion_slug: "wedding",
+        slug: "eternal-crimson-rose-dome",
+        sku: "ZWT-ROS-004",
+        name_ar: "قبة الورد الخالد الكريستالية",
+        name_en: "Eternal Crimson Rose Dome",
+        subtitle_ar: "ورود طبيعية معالجة تدوم 3 سنوات على قاعدة نحاس مصقول",
+        description_ar: "تنسيق فني من الورود الطبيعية المحفوظة بعناية داخل قبة زجاجية نقية مع إضاءة دافئة مدمجة وختم نحاسي قابل للنقش.",
+        product_type: "customizable",
+        price_minor: 54000,
+        compare_at_minor: 62000,
+        image_url: "/images/preserved-roses.jpg",
+        badge_ar: "هدية رومانسية",
+        attributes_json: JSON.stringify({ lifespan: "3+ سنوات", height: "28 سم", engraving: true }),
+        stock_qty: 31,
+        is_featured: 1,
+        rating_avg: 4.95,
+        rating_count: 152,
+      },
+      {
+        id: "prod-5",
+        category_id: "cat-exec",
+        occasion_slug: "graduation",
+        slug: "executive-leather-calligraphy-set",
+        sku: "ZWT-EXC-005",
+        name_ar: "طقم القلم المذهب والجلد الإيطالي",
+        name_en: "Executive Leather & Gold Pen Set",
+        subtitle_ar: "مفكرة جلد طبيعي مخيطة يدوياً مع قلم حبر بريشة ذهبية",
+        description_ar: "هدية مثالية للتخرج والترقيات وكبار التنفيذيين، تجمع بين دقة الصناعة الإيطالية وإمكانية حفر اسم المستلم بالليزر.",
+        product_type: "customizable",
+        price_minor: 68000,
+        compare_at_minor: null,
+        image_url: "/images/executive-set.jpg",
+        badge_ar: "حفر مجاني",
+        attributes_json: JSON.stringify({ material: "جلد طبيعي 100%", nib: "18K Gold Plated", engraving: true }),
+        stock_qty: 27,
+        is_featured: 1,
+        rating_avg: 4.94,
+        rating_count: 78,
+      },
+      {
+        id: "prod-6",
+        category_id: "cat-boxes",
+        occasion_slug: "vip",
+        slug: "cashmere-saffron-heritage-hamper",
+        sku: "ZWT-BOX-006",
+        name_ar: "سلة التراث: شال كشميري وزعفران ملكي",
+        name_en: "Cashmere & Royal Saffron Hamper",
+        subtitle_ar: "شال كشمير نقي مع زعفران سوبر نقيل وعسل السدر",
+        description_ar: "توليفة دافئة وراقية تعبر عن الكرم والأصالة، موضوعة في صندوق جلدي فاخر مع بطاقة إهداء مكتوبة بخط عربي أنيق.",
+        product_type: "bundle",
+        price_minor: 118000,
+        compare_at_minor: 132000,
+        image_url: "/images/heritage-hamper.jpg",
+        badge_ar: "فاخر جداً",
+        attributes_json: JSON.stringify({ fabric: "كشمير 100%", saffron: "10 جم نقيل", engraving: false }),
+        stock_qty: 14,
+        is_featured: 0,
+        rating_avg: 4.97,
+        rating_count: 63,
+      },
+    ];
+
+    const insertProd = db.prepare(`
+      INSERT INTO products (
+        id, category_id, occasion_slug, slug, sku, name_ar, name_en,
+        subtitle_ar, description_ar, product_type, price_minor, compare_at_minor,
+        currency_code, image_url, badge_ar, attributes_json, stock_qty, is_featured,
+        rating_avg, rating_count
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'SAR', ?, ?, ?, ?, ?, ?, ?)
+    `);
+
+    for (const p of products) {
+      insertProd.run(
+        p.id, p.category_id, p.occasion_slug, p.slug, p.sku, p.name_ar, p.name_en,
+        p.subtitle_ar, p.description_ar, p.product_type, p.price_minor, p.compare_at_minor,
+        p.image_url, p.badge_ar, p.attributes_json, p.stock_qty, p.is_featured,
+        p.rating_avg, p.rating_count
+      );
+    }
+  }
+
+  // Ensure new luxury collections exist on both fresh and upgraded databases
+  const has7 = db.prepare("SELECT id FROM products WHERE id = 'prod-7'").get();
+  if (!has7) {
+    db.prepare(`
+      INSERT INTO products (
+        id, category_id, occasion_slug, slug, sku, name_ar, name_en,
+        subtitle_ar, description_ar, product_type, price_minor, compare_at_minor,
+        currency_code, image_url, badge_ar, attributes_json, stock_qty, is_featured,
+        rating_avg, rating_count
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'SAR', ?, ?, ?, ?, ?, ?, ?)
+    `).run(
+      "prod-7",
+      "cat-oud",
+      "eid",
+      "crystal-amber-luxury-candle",
+      "ZWT-CND-007",
+      "شمعة الكريستال والعنبر الليلية",
+      "Crystal Amber Luxury Candle",
+      "شمع صويا طبيعي معطر بالعود والياسمين في إناء كريستال",
+      "شمعة فاخرة تدوم 70 ساعة من العبق الهادئ، مثالية لإهداء الأصدقاء وتزيين المجالس الراقية.",
+      "single",
+      29000,
+      35000,
+      "/images/crystal-candle.jpg",
+      "وصل حديثاً",
+      JSON.stringify({ burn_time: "70 ساعة", weight: "400 جم", engraving: false }),
+      48,
+      1,
+      4.96,
+      54
+    );
+  }
+
+  const has8 = db.prepare("SELECT id FROM products WHERE id = 'prod-8'").get();
+  if (!has8) {
+    db.prepare(`
+      INSERT INTO products (
+        id, category_id, occasion_slug, slug, sku, name_ar, name_en,
+        subtitle_ar, description_ar, product_type, price_minor, compare_at_minor,
+        currency_code, image_url, badge_ar, attributes_json, stock_qty, is_featured,
+        rating_avg, rating_count
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'SAR', ?, ?, ?, ?, ?, ?, ?)
+    `).run(
+      "prod-8",
+      "cat-roses",
+      "wedding",
+      "royal-velvet-jewelry-keepsake",
+      "ZWT-KPS-008",
+      "صندوق المجوهرات والتذكارات الملكي",
+      "Royal Velvet Jewelry Keepsake",
+      "صندوق مخملي مبطن لحفظ المجوهرات والساعات مع نقش الاسم",
+      "تحفة فنية لحفظ أثمن المقتنيات والمجوهرات، مصمم بتفاصيل ذهبية أنيقة وقابل للنقش الخاص.",
+      "customizable",
+      76000,
+      88000,
+      "/images/jewelry-keepsake.jpg",
+      "هدية فاخرة",
+      JSON.stringify({ material: "مخمل إيطالي", compartments: "6 أقسام", engraving: true }),
+      22,
+      1,
+      4.99,
+      41
+    );
+  }
+
+  // Seed product reviews after products exist to satisfy foreign key constraints
   const revRow = db.prepare("SELECT COUNT(*) as cnt FROM product_reviews").get() as { cnt: number };
   if (revRow.cnt === 0) {
     const insRev = db.prepare(
@@ -360,318 +641,6 @@ function seedIfEmpty(db: DatabaseSync) {
       5,
       "قبة الورد الخالد وصلت بنفس الصورة وأجمل، وبطاقة الإهداء الرقمية أضافت لمسة رائعة.",
       "/images/preserved-roses.jpg"
-    );
-  }
-
-  const couponRow = db.prepare("SELECT COUNT(*) as cnt FROM coupons").get() as { cnt: number };
-  if (couponRow.cnt === 0) {
-    const insCoupon = db.prepare(
-      "INSERT INTO coupons (id, code, title_ar, discount_type, discount_value, min_order_minor, is_active) VALUES (?, ?, ?, ?, ?, ?, 1)"
-    );
-    insCoupon.run("cpn-1", "ZAWATY20", "خصم 20% على جميع الهدايا الفاخرة", "percent", 20, 0);
-    insCoupon.run("cpn-2", "VIP100", "خصم 100 ر.س للطلبات فوق 500 ر.س", "fixed", 10000, 50000);
-    insCoupon.run("cpn-3", "ROYAL15", "خصم 15% لموسم الأفراح والمناسبات", "percent", 15, 25000);
-  }
-
-  const row = db.prepare("SELECT COUNT(*) as cnt FROM products").get() as { cnt: number };
-  if (row.cnt > 0) {
-    // Upgrade existing seeded SVG image paths to the new real luxury photographs
-    const photoMap: Record<string, string> = {
-      "prod-1": "/images/oud-perfume.jpg",
-      "prod-2": "/images/sovereign-box.jpg",
-      "prod-3": "/images/artisan-chocolates.jpg",
-      "prod-4": "/images/preserved-roses.jpg",
-      "prod-5": "/images/executive-set.jpg",
-      "prod-6": "/images/heritage-hamper.jpg",
-    };
-    const updImg = db.prepare("UPDATE products SET image_url = ? WHERE id = ? AND image_url LIKE '%.svg'");
-    for (const [pid, img] of Object.entries(photoMap)) {
-      updImg.run(img, pid);
-    }
-
-    // Add two new luxury collections if not yet present
-    const has7 = db.prepare("SELECT id FROM products WHERE id = 'prod-7'").get();
-    if (!has7) {
-      db.prepare(`
-        INSERT INTO products (
-          id, category_id, occasion_slug, slug, sku, name_ar, name_en,
-          subtitle_ar, description_ar, product_type, price_minor, compare_at_minor,
-          currency_code, image_url, badge_ar, attributes_json, stock_qty, is_featured,
-          rating_avg, rating_count
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'SAR', ?, ?, ?, ?, ?, ?, ?)
-      `).run(
-        "prod-7",
-        "cat-oud",
-        "eid",
-        "crystal-amber-luxury-candle",
-        "ZWT-CND-007",
-        "شمعة الكريستال والعنبر الليلية",
-        "Crystal Amber Luxury Candle",
-        "شمع صويا طبيعي معطر بالعود والياسمين في إناء كريستال",
-        "شمعة فاخرة تدوم 70 ساعة من العبق الهادئ، مثالية لإهداء الأصدقاء وتزيين المجالس الراقية.",
-        "single",
-        29000,
-        35000,
-        "/images/crystal-candle.jpg",
-        "وصل حديثاً",
-        JSON.stringify({ burn_time: "70 ساعة", weight: "400 جم", engraving: false }),
-        48,
-        1,
-        4.96,
-        54
-      );
-    }
-
-    const has8 = db.prepare("SELECT id FROM products WHERE id = 'prod-8'").get();
-    if (!has8) {
-      db.prepare(`
-        INSERT INTO products (
-          id, category_id, occasion_slug, slug, sku, name_ar, name_en,
-          subtitle_ar, description_ar, product_type, price_minor, compare_at_minor,
-          currency_code, image_url, badge_ar, attributes_json, stock_qty, is_featured,
-          rating_avg, rating_count
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'SAR', ?, ?, ?, ?, ?, ?, ?)
-      `).run(
-        "prod-8",
-        "cat-roses",
-        "wedding",
-        "royal-velvet-jewelry-keepsake",
-        "ZWT-KPS-008",
-        "صندوق المجوهرات والتذكارات الملكي",
-        "Royal Velvet Jewelry Keepsake",
-        "صندوق مخملي مبطن لحفظ المجوهرات والساعات مع نقش الاسم",
-        "تحفة فنية لحفظ أثمن المقتنيات والمجوهرات، مصمم بتفاصيل ذهبية أنيقة وقابل للنقش الخاص.",
-        "customizable",
-        76000,
-        88000,
-        "/images/jewelry-keepsake.jpg",
-        "هدية فاخرة",
-        JSON.stringify({ material: "مخمل إيطالي", compartments: "6 أقسام", engraving: true }),
-        22,
-        1,
-        4.99,
-        41
-      );
-    }
-    return;
-  }
-
-  const categories = [
-    { id: "cat-oud", slug: "oud-perfumes", name_ar: "العطور والعود الملكي", name_en: "Royal Oud & Perfumes", sort_order: 1 },
-    { id: "cat-boxes", slug: "luxury-boxes", name_ar: "صناديق الهدايا الفاخرة", name_en: "Luxury Gift Boxes", sort_order: 2 },
-    { id: "cat-sweets", slug: "artisan-chocolates", name_ar: "الشوكولاتة والضيافة", name_en: "Artisan Chocolates", sort_order: 3 },
-    { id: "cat-roses", slug: "eternal-roses", name_ar: "الورود الخالدة والتحف", name_en: "Eternal Roses & Keepsakes", sort_order: 4 },
-    { id: "cat-exec", slug: "executive-gifts", name_ar: "هدايا كبار الشخصيات", name_en: "Executive Gifts", sort_order: 5 },
-  ];
-
-  const insertCat = db.prepare(
-    "INSERT INTO categories (id, slug, name_ar, name_en, sort_order) VALUES (?, ?, ?, ?, ?)"
-  );
-  for (const c of categories) {
-    insertCat.run(c.id, c.slug, c.name_ar, c.name_en, c.sort_order);
-  }
-
-  const occasions = [
-    { id: "occ-all", slug: "all", name_ar: "جميع المناسبات", name_en: "All Occasions", sort_order: 0 },
-    { id: "occ-wedding", slug: "wedding", name_ar: "زفاف وملكة", name_en: "Weddings", sort_order: 1 },
-    { id: "occ-vip", slug: "vip", name_ar: "تهنئة وكبار الشخصيات", name_en: "VIP & Appreciation", sort_order: 2 },
-    { id: "occ-grad", slug: "graduation", name_ar: "تخرج ونجاح", name_en: "Graduation", sort_order: 3 },
-    { id: "occ-eid", slug: "eid", name_ar: "أعياد ومناسبات خاصة", name_en: "Eid & Celebrations", sort_order: 4 },
-  ];
-
-  const insertOcc = db.prepare(
-    "INSERT INTO occasions (id, slug, name_ar, name_en, sort_order) VALUES (?, ?, ?, ?, ?)"
-  );
-  for (const o of occasions) {
-    insertOcc.run(o.id, o.slug, o.name_ar, o.name_en, o.sort_order);
-  }
-
-  const packaging = [
-    {
-      id: "pkg-obsidian",
-      code: "OBSIDIAN_GOLD",
-      name_ar: "صندوق الأوبسيديان الأسود وشريط الذهب",
-      description_ar: "تغليف مخملي فاخر أسود مطفي مع ختم شمعي ذهبي وبطاقة قطنية",
-      swatch_hex: "#141417",
-      fee_minor: 4500,
-    },
-    {
-      id: "pkg-alabaster",
-      code: "ALABASTER_SILK",
-      name_ar: "صندوق المرمر العاجي والحرير",
-      description_ar: "ورق مقوى فرنسي بلون العاج مع شريط حرير شامبين",
-      swatch_hex: "#EAE2D3",
-      fee_minor: 3500,
-    },
-    {
-      id: "pkg-emerald",
-      code: "EMERALD_ROYAL",
-      name_ar: "تغليف الزمرد الملكي",
-      description_ar: "مخمل زمردي داكن مع لمسات برونزية وبطاقة إهداء مذهبة",
-      swatch_hex: "#123524",
-      fee_minor: 5500,
-    },
-    {
-      id: "pkg-classic",
-      code: "CLASSIC_SIGNATURE",
-      name_ar: "تغليف ذواتي الكلاسيكي (مجاني)",
-      description_ar: "تغليف أنيق بختم ذواتي مع بطاقة إهداء فاخرة",
-      swatch_hex: "#C8A461",
-      fee_minor: 0,
-    },
-  ];
-
-  const insertPkg = db.prepare(
-    "INSERT INTO gift_packaging_options (id, code, name_ar, description_ar, swatch_hex, fee_minor) VALUES (?, ?, ?, ?, ?, ?)"
-  );
-  for (const p of packaging) {
-    insertPkg.run(p.id, p.code, p.name_ar, p.description_ar, p.swatch_hex, p.fee_minor);
-  }
-
-  const products = [
-    {
-      id: "prod-1",
-      category_id: "cat-oud",
-      occasion_slug: "vip",
-      slug: "royal-oud-amber-elixir",
-      sku: "ZWT-OUD-001",
-      name_ar: "إكسير العود الملكي والعنبر",
-      name_en: "Royal Oud & Amber Elixir",
-      subtitle_ar: "زجاجة كريستال مقطوع يدوياً داخل صندوق خشب الجوز",
-      description_ar: "مزيج نادر من دهن العود الكمبودي المعتق والعنبر الأبيض مع نفحات الزعفران والورد الطائفي، مقدم في قارورة كريستالية فاخرة.",
-      product_type: "customizable",
-      price_minor: 89000,
-      compare_at_minor: 105000,
-      image_url: "/images/oud-perfume.jpg",
-      badge_ar: "الأكثر طلباً",
-      attributes_json: JSON.stringify({ volume: "100 مل", origin: "كمبوديا والطائف", engraving: true }),
-      stock_qty: 42,
-      is_featured: 1,
-      rating_avg: 4.98,
-      rating_count: 184,
-    },
-    {
-      id: "prod-2",
-      category_id: "cat-boxes",
-      occasion_slug: "wedding",
-      slug: "sovereign-obsidian-gift-trunk",
-      sku: "ZWT-BOX-002",
-      name_ar: "صندوق ذواتي السيادي الكامل",
-      name_en: "Zawaty Sovereign Gift Trunk",
-      subtitle_ar: "باقة متكاملة: عطر عود + مبخرة نحاسية + شوكولاتة مذهبة",
-      description_ar: "صندوق هدايا استثنائي يجمع بين الفخامة والذوق الرفيع، مصمم خصيصاً للمناسبات الكبرى والزفاف وتكريم الشخصيات الهامة.",
-      product_type: "bundle",
-      price_minor: 145000,
-      compare_at_minor: 169000,
-      image_url: "/images/sovereign-box.jpg",
-      badge_ar: "إصدار حصري",
-      attributes_json: JSON.stringify({ pieces: "4 قطع فاخرة", box_material: "مخمل وخشب", engraving: true }),
-      stock_qty: 18,
-      is_featured: 1,
-      rating_avg: 5.0,
-      rating_count: 96,
-    },
-    {
-      id: "prod-3",
-      category_id: "cat-sweets",
-      occasion_slug: "eid",
-      slug: "belgian-gold-praline-collection",
-      sku: "ZWT-SWT-003",
-      name_ar: "مجموعة البرالين البلجيكي وورق الذهب",
-      name_en: "Belgian Gold Praline Collection",
-      subtitle_ar: "36 قطعة محضرة يدوياً بنكهات الهيل والقهوة العربية والفستق",
-      description_ar: "شوكولاتة بلجيكية فاخرة محشوة بأجود أنواع التمور الملكية والمكسرات المحمصة، مزينة برقائق الذهب الصالح للأكل.",
-      product_type: "single",
-      price_minor: 36000,
-      compare_at_minor: null,
-      image_url: "/images/artisan-chocolates.jpg",
-      badge_ar: "جديد الموسم",
-      attributes_json: JSON.stringify({ pieces: "36 قطعة", weight: "650 جم", allergens: "مكسرات" }),
-      stock_qty: 85,
-      is_featured: 1,
-      rating_avg: 4.92,
-      rating_count: 241,
-    },
-    {
-      id: "prod-4",
-      category_id: "cat-roses",
-      occasion_slug: "wedding",
-      slug: "eternal-crimson-rose-dome",
-      sku: "ZWT-ROS-004",
-      name_ar: "قبة الورد الخالد الكريستالية",
-      name_en: "Eternal Crimson Rose Dome",
-      subtitle_ar: "ورود طبيعية معالجة تدوم 3 سنوات على قاعدة نحاس مصقول",
-      description_ar: "تنسيق فني من الورود الطبيعية المحفوظة بعناية داخل قبة زجاجية نقية مع إضاءة دافئة مدمجة وختم نحاسي قابل للنقش.",
-      product_type: "customizable",
-      price_minor: 54000,
-      compare_at_minor: 62000,
-      image_url: "/images/preserved-roses.jpg",
-      badge_ar: "هدية رومانسية",
-      attributes_json: JSON.stringify({ lifespan: "3+ سنوات", height: "28 سم", engraving: true }),
-      stock_qty: 31,
-      is_featured: 1,
-      rating_avg: 4.95,
-      rating_count: 152,
-    },
-    {
-      id: "prod-5",
-      category_id: "cat-exec",
-      occasion_slug: "graduation",
-      slug: "executive-leather-calligraphy-set",
-      sku: "ZWT-EXC-005",
-      name_ar: "طقم القلم المذهب والجلد الإيطالي",
-      name_en: "Executive Leather & Gold Pen Set",
-      subtitle_ar: "مفكرة جلد طبيعي مخيطة يدوياً مع قلم حبر بريشة ذهبية",
-      description_ar: "هدية مثالية للتخرج والترقيات وكبار التنفيذيين، تجمع بين دقة الصناعة الإيطالية وإمكانية حفر اسم المستلم بالليزر.",
-      product_type: "customizable",
-      price_minor: 68000,
-      compare_at_minor: null,
-      image_url: "/images/executive-set.jpg",
-      badge_ar: "حفر مجاني",
-      attributes_json: JSON.stringify({ material: "جلد طبيعي 100%", nib: "18K Gold Plated", engraving: true }),
-      stock_qty: 27,
-      is_featured: 1,
-      rating_avg: 4.94,
-      rating_count: 78,
-    },
-    {
-      id: "prod-6",
-      category_id: "cat-boxes",
-      occasion_slug: "vip",
-      slug: "cashmere-saffron-heritage-hamper",
-      sku: "ZWT-BOX-006",
-      name_ar: "سلة التراث: شال كشميري وزعفران ملكي",
-      name_en: "Cashmere & Royal Saffron Hamper",
-      subtitle_ar: "شال كشمير نقي مع زعفران سوبر نقيل وعسل السدر",
-      description_ar: "توليفة دافئة وراقية تعبر عن الكرم والأصالة، موضوعة في صندوق جلدي فاخر مع بطاقة إهداء مكتوبة بخط عربي أنيق.",
-      product_type: "bundle",
-      price_minor: 118000,
-      compare_at_minor: 132000,
-      image_url: "/images/heritage-hamper.jpg",
-      badge_ar: "فاخر جداً",
-      attributes_json: JSON.stringify({ fabric: "كشمير 100%", saffron: "10 جم نقيل", engraving: false }),
-      stock_qty: 14,
-      is_featured: 0,
-      rating_avg: 4.97,
-      rating_count: 63,
-    },
-  ];
-
-  const insertProd = db.prepare(`
-    INSERT INTO products (
-      id, category_id, occasion_slug, slug, sku, name_ar, name_en,
-      subtitle_ar, description_ar, product_type, price_minor, compare_at_minor,
-      currency_code, image_url, badge_ar, attributes_json, stock_qty, is_featured,
-      rating_avg, rating_count
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'SAR', ?, ?, ?, ?, ?, ?, ?)
-  `);
-
-  for (const p of products) {
-    insertProd.run(
-      p.id, p.category_id, p.occasion_slug, p.slug, p.sku, p.name_ar, p.name_en,
-      p.subtitle_ar, p.description_ar, p.product_type, p.price_minor, p.compare_at_minor,
-      p.image_url, p.badge_ar, p.attributes_json, p.stock_qty, p.is_featured,
-      p.rating_avg, p.rating_count
     );
   }
 }
