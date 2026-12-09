@@ -332,6 +332,23 @@ function seedIfEmpty(db: DatabaseSync) {
     );
   }
 
+  const couponRow = db.prepare("SELECT COUNT(*) as cnt FROM coupons").get() as { cnt: number };
+  if (couponRow.cnt === 0) {
+    const insCoupon = db.prepare(
+      "INSERT INTO coupons (id, code, title_ar, discount_type, discount_value, min_order_minor, is_active) VALUES (?, ?, ?, ?, ?, ?, 1)"
+    );
+    insCoupon.run("cpn-1", "ZAWATY20", "خصم 20% على جميع الهدايا الفاخرة", "percent", 20, 0);
+    insCoupon.run("cpn-2", "VIP100", "خصم 100 ر.س للطلبات فوق 500 ر.س", "fixed", 10000, 50000);
+    insCoupon.run("cpn-3", "ROYAL15", "خصم 15% لموسم الأفراح والمناسبات", "percent", 15, 25000);
+  }
+
+  const row = db.prepare("SELECT COUNT(*) as cnt FROM products").get() as { cnt: number };
+  if (row.cnt === 0) {
+    const categories = [
+      { id: "cat-oud", slug: "oud-perfumes", name_ar: "العطور والعود الملكي", name_en: "Royal Oud & Perfumes", sort_order: 1 },
+      { id: "cat-boxes", slug: "luxury-boxes", name_ar: "صناديق الهدايا الفاخرة", name_en: "Luxury Gift Boxes", sort_order: 2 },
+      { id: "cat-sweets", slug: "artisan-chocolates", name_ar: "الشوكولاتة والضيافة", name_en: "Artisan Chocolates", sort_order: 3 },
+      { id: "cat-roses", slug: "eternal-roses", name_ar: "الورود الخالدة والتحف", name_en: "Eternal Roses & Keepsakes", sort_order: 4 },
       { id: "cat-exec", slug: "executive-gifts", name_ar: "هدايا كبار الشخصيات", name_en: "Executive Gifts", sort_order: 5 },
     ];
 
