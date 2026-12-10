@@ -230,16 +230,43 @@ function initSchema(db: DatabaseSync) {
       is_verified INTEGER NOT NULL DEFAULT 1,
       created_at TEXT NOT NULL DEFAULT (datetime('now'))
     );
+
+    CREATE TABLE IF NOT EXISTS customer_addresses (
+      id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      label TEXT NOT NULL,
+      recipient_name TEXT NOT NULL,
+      recipient_phone TEXT NOT NULL,
+      city TEXT NOT NULL,
+      address_line TEXT NOT NULL,
+      delivery_lat REAL,
+      delivery_lng REAL,
+      is_default INTEGER NOT NULL DEFAULT 0,
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+    CREATE TABLE IF NOT EXISTS customer_wishlist (
+      user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      product_id TEXT NOT NULL REFERENCES products(id) ON DELETE CASCADE,
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      PRIMARY KEY (user_id, product_id)
+    );
   `);
 
   // Safe migrations for existing tables
   const userCols = db.prepare("PRAGMA table_info(users)").all() as Array<{ name: string }>;
-  if (!userCols.some((c) => c.name === "loyalty_points")) {
-    db.exec("ALTER TABLE users ADD COLUMN loyalty_points INTEGER NOT NULL DEFAULT 0;");
-  }
-  if (!userCols.some((c) => c.name === "approval_status")) {
-    db.exec("ALTER TABLE users ADD COLUMN approval_status TEXT NOT NULL DEFAULT 'approved';");
-  }
+  const addUserCol = (name: string, def: string) => {
+    if (!userCols.some((c) => c.name === name)) {
+      db.exec(`ALTER TABLE users ADD COLUMN ${name} ${def};`);
+    }
+  };
+  addUserCol("loyalty_points", "INTEGER NOT NULL DEFAULT 0");
+  addUserCol("approval_status", "TEXT NOT NULL DEFAULT 'approved'");
+  addUserCol("default_city", "TEXT");
+  addUserCol("default_address", "TEXT");
+  addUserCol("preferred_currency", "TEXT NOT NULL DEFAULT 'SAR'");
+  addUserCol("customer_tier", "TEXT NOT NULL DEFAULT 'standard'");
+  addUserCol("admin_notes", "TEXT");
 
   const cols = db.prepare("PRAGMA table_info(orders)").all() as Array<{ name: string }>;
   const addOrderCol = (name: string, def: string) => {
@@ -670,6 +697,29 @@ export interface UserRecord {
   role: "customer" | "courier" | "admin";
   approval_status?: "pending" | "approved" | "suspended";
   loyalty_points?: number;
+  default_city?: string | null;
+  default_address?: string | null;
+  preferred_currency?: "SAR" | "AED" | "USD";
+  customer_tier?: "standard" | "vip" | "royal";
+  admin_notes?: string | null;
+  orders_count?: number;
+  total_spent_minor?: number;
+  addresses_count?: number;
+  wishlist_count?: number;
+  created_at: string;
+}
+
+export interface CustomerAddressRecord {
+  id: string;
+  user_id: string;
+  label: string;
+  recipient_name: string;
+  recipient_phone: string;
+  city: string;
+  address_line: string;
+  delivery_lat: number | null;
+  delivery_lng: number | null;
+  is_default: number;
   created_at: string;
 }
 
@@ -761,7 +811,9 @@ export function registerUser(input: {
   }
 
   const user = db
-    .prepare("SELECT id, full_name, email, phone, role, approval_status, loyalty_points, created_at FROM users WHERE id = ?")
+    .prepare(
+      "SELECT id, full_name, email, phone, role, approval_status, loyalty_points, default_city, default_address, COALESCE(preferred_currency, 'SAR') AS preferred_currency, COALESCE(customer_tier, 'standard') AS customer_tier, created_at FROM users WHERE id = ?"
+    )
     .get(id) as Record<string, unknown>;
   return { ...user } as unknown as UserRecord;
 }
@@ -770,7 +822,9 @@ export function authenticateUser(email: string, password: string): UserRecord {
   const db = getDb();
   const normalizedEmail = email.trim().toLowerCase();
   const row = db
-    .prepare("SELECT id, full_name, email, phone, password_hash, role, approval_status, loyalty_points, created_at FROM users WHERE email = ?")
+    .prepare(
+      "SELECT id, full_name, email, phone, password_hash, role, approval_status, loyalty_points, default_city, default_address, COALESCE(preferred_currency, 'SAR') AS preferred_currency, COALESCE(customer_tier, 'standard') AS customer_tier, created_at FROM users WHERE email = ?"
+    )
     .get(normalizedEmail) as (UserRecord & { password_hash: string }) | undefined;
 
   if (!row || !verifyPassword(password, row.password_hash)) {
@@ -792,6 +846,10 @@ export function authenticateUser(email: string, password: string): UserRecord {
     role: row.role,
     approval_status: row.approval_status ?? "approved",
     loyalty_points: row.loyalty_points ?? 0,
+    default_city: row.default_city ?? null,
+    default_address: row.default_address ?? null,
+    preferred_currency: (row.preferred_currency as "SAR" | "AED" | "USD") ?? "SAR",
+    customer_tier: (row.customer_tier as "standard" | "vip" | "royal") ?? "standard",
     created_at: row.created_at,
   };
 }
@@ -812,7 +870,10 @@ export function getUserBySessionId(sessionId: string): UserRecord | null {
   const db = getDb();
   const row = db
     .prepare(`
-      SELECT u.id, u.full_name, u.email, u.phone, u.role, u.loyalty_points, u.created_at, s.expires_at
+      SELECT u.id, u.full_name, u.email, u.phone, u.role, COALESCE(u.approval_status, 'approved') AS approval_status,
+             COALESCE(u.loyalty_points, 0) AS loyalty_points, u.default_city, u.default_address,
+             COALESCE(u.preferred_currency, 'SAR') AS preferred_currency,
+             COALESCE(u.customer_tier, 'standard') AS customer_tier, u.created_at, s.expires_at
       FROM sessions s
       JOIN users u ON u.id = s.user_id
       WHERE s.id = ?
@@ -824,6 +885,9 @@ export function getUserBySessionId(sessionId: string): UserRecord | null {
     db.prepare("DELETE FROM sessions WHERE id = ?").run(sessionId);
     return null;
   }
+  if (row.approval_status === "suspended") {
+    return null;
+  }
 
   return {
     id: row.id,
@@ -831,7 +895,12 @@ export function getUserBySessionId(sessionId: string): UserRecord | null {
     email: row.email,
     phone: row.phone,
     role: row.role,
+    approval_status: row.approval_status ?? "approved",
     loyalty_points: row.loyalty_points ?? 0,
+    default_city: row.default_city ?? null,
+    default_address: row.default_address ?? null,
+    preferred_currency: (row.preferred_currency as "SAR" | "AED" | "USD") ?? "SAR",
+    customer_tier: (row.customer_tier as "standard" | "vip" | "royal") ?? "standard",
     created_at: row.created_at,
   };
 }
@@ -1182,7 +1251,9 @@ export function adminCreateProduct(input: {
   nameAr: string;
   nameEn: string;
   subtitleAr: string;
+  subtitleEn?: string;
   descriptionAr: string;
+  descriptionEn?: string;
   categoryId: string;
   occasionSlug: string;
   productType: "single" | "bundle" | "customizable";
@@ -1190,9 +1261,15 @@ export function adminCreateProduct(input: {
   compareAtSar?: number | null;
   stockQty: number;
   imageUrl: string;
+  galleryUrls?: string[];
   badgeAr?: string | null;
   allowEngraving: boolean;
   isFeatured: boolean;
+  weightOrSize?: string;
+  origin?: string;
+  dimensions?: string;
+  contentsAr?: string;
+  prepTimeAr?: string;
 }) {
   const db = getDb();
   const id = `prod-${crypto.randomUUID().slice(0, 8)}`;
@@ -1205,6 +1282,18 @@ export function adminCreateProduct(input: {
 
   const priceMinor = Math.round(input.priceSar * 100);
   const compareAtMinor = input.compareAtSar ? Math.round(input.compareAtSar * 100) : null;
+
+  const attributes = {
+    engraving: input.allowEngraving,
+    subtitleEn: input.subtitleEn?.trim() || "",
+    descriptionEn: input.descriptionEn?.trim() || "",
+    galleryUrls: Array.isArray(input.galleryUrls) ? input.galleryUrls.filter(Boolean) : [],
+    weightOrSize: input.weightOrSize?.trim() || "",
+    origin: input.origin?.trim() || "",
+    dimensions: input.dimensions?.trim() || "",
+    contentsAr: input.contentsAr?.trim() || "",
+    prepTimeAr: input.prepTimeAr?.trim() || "تجهيز وتغليف خلال ساعتين",
+  };
 
   db.prepare(`
     INSERT INTO products (
@@ -1228,7 +1317,7 @@ export function adminCreateProduct(input: {
     compareAtMinor,
     input.imageUrl,
     input.badgeAr || null,
-    JSON.stringify({ engraving: input.allowEngraving }),
+    JSON.stringify(attributes),
     input.stockQty,
     input.isFeatured ? 1 : 0
   );
@@ -1251,19 +1340,31 @@ export function adminUpdateProduct(
     nameAr?: string;
     nameEn?: string;
     subtitleAr?: string;
+    subtitleEn?: string;
     descriptionAr?: string;
+    descriptionEn?: string;
     categoryId?: string;
     occasionSlug?: string;
+    productType?: "single" | "bundle" | "customizable";
     priceSar?: number;
     compareAtSar?: number | null;
     stockQty?: number;
     imageUrl?: string;
+    galleryUrls?: string[];
     badgeAr?: string | null;
+    allowEngraving?: boolean;
     isFeatured?: boolean;
+    weightOrSize?: string;
+    origin?: string;
+    dimensions?: string;
+    contentsAr?: string;
+    prepTimeAr?: string;
   }
 ) {
   const db = getDb();
-  const prod = db.prepare("SELECT id FROM products WHERE id = ?").get(productId);
+  const prod = db
+    .prepare("SELECT id, attributes_json FROM products WHERE id = ?")
+    .get(productId) as { id: string; attributes_json: string } | undefined;
   if (!prod) throw new Error("المنتج غير موجود");
 
   if (updates.nameAr !== undefined) {
@@ -1283,6 +1384,9 @@ export function adminUpdateProduct(
   }
   if (updates.occasionSlug !== undefined) {
     db.prepare("UPDATE products SET occasion_slug = ? WHERE id = ?").run(updates.occasionSlug, productId);
+  }
+  if (updates.productType !== undefined) {
+    db.prepare("UPDATE products SET product_type = ? WHERE id = ?").run(updates.productType, productId);
   }
   if (typeof updates.priceSar === "number") {
     db.prepare("UPDATE products SET price_minor = ? WHERE id = ?").run(
@@ -1308,6 +1412,36 @@ export function adminUpdateProduct(
   if (typeof updates.isFeatured === "boolean") {
     db.prepare("UPDATE products SET is_featured = ? WHERE id = ?").run(
       updates.isFeatured ? 1 : 0,
+      productId
+    );
+  }
+
+  let currentAttrs: Record<string, unknown> = {};
+  try {
+    currentAttrs = JSON.parse(prod.attributes_json || "{}") as Record<string, unknown>;
+  } catch {
+    currentAttrs = {};
+  }
+  let attrsChanged = false;
+  const setAttr = (key: string, val: unknown) => {
+    if (val !== undefined) {
+      currentAttrs[key] = val;
+      attrsChanged = true;
+    }
+  };
+  setAttr("engraving", updates.allowEngraving);
+  setAttr("subtitleEn", updates.subtitleEn);
+  setAttr("descriptionEn", updates.descriptionEn);
+  setAttr("galleryUrls", updates.galleryUrls);
+  setAttr("weightOrSize", updates.weightOrSize);
+  setAttr("origin", updates.origin);
+  setAttr("dimensions", updates.dimensions);
+  setAttr("contentsAr", updates.contentsAr);
+  setAttr("prepTimeAr", updates.prepTimeAr);
+
+  if (attrsChanged) {
+    db.prepare("UPDATE products SET attributes_json = ? WHERE id = ?").run(
+      JSON.stringify(currentAttrs),
       productId
     );
   }
@@ -1733,9 +1867,22 @@ export function createProductReview(
 export function adminListAllUsers(): UserRecord[] {
   const db = getDb();
   return db
-    .prepare(
-      "SELECT id, full_name, email, phone, role, COALESCE(approval_status, 'approved') AS approval_status, COALESCE(loyalty_points, 0) AS loyalty_points, created_at FROM users ORDER BY CASE WHEN approval_status = 'pending' THEN 0 ELSE 1 END ASC, created_at DESC"
-    )
+    .prepare(`
+      SELECT
+        u.id, u.full_name, u.email, u.phone, u.role,
+        COALESCE(u.approval_status, 'approved') AS approval_status,
+        COALESCE(u.loyalty_points, 0) AS loyalty_points,
+        u.default_city, u.default_address,
+        COALESCE(u.preferred_currency, 'SAR') AS preferred_currency,
+        COALESCE(u.customer_tier, 'standard') AS customer_tier,
+        u.admin_notes, u.created_at,
+        (SELECT COUNT(*) FROM orders o WHERE o.user_id = u.id) AS orders_count,
+        (SELECT COALESCE(SUM(o.total_minor), 0) FROM orders o WHERE o.user_id = u.id AND o.status != 'cancelled') AS total_spent_minor,
+        (SELECT COUNT(*) FROM customer_addresses ca WHERE ca.user_id = u.id) AS addresses_count,
+        (SELECT COUNT(*) FROM customer_wishlist cw WHERE cw.user_id = u.id) AS wishlist_count
+      FROM users u
+      ORDER BY CASE WHEN approval_status = 'pending' THEN 0 ELSE 1 END ASC, u.created_at DESC
+    `)
     .all()
     .map((r) => ({ ...r })) as unknown as UserRecord[];
 }
@@ -1743,9 +1890,19 @@ export function adminListAllUsers(): UserRecord[] {
 export function adminUpdateUserApproval(
   userId: string,
   approvalStatus: "approved" | "pending" | "suspended",
-  role?: "customer" | "courier" | "admin"
+  role?: "customer" | "courier" | "admin",
+  extras?: {
+    loyaltyPoints?: number;
+    customerTier?: "standard" | "vip" | "royal";
+    adminNotes?: string | null;
+  }
 ) {
   const db = getDb();
+  const target = db.prepare("SELECT full_name, email FROM users WHERE id = ?").get(userId) as
+    | { full_name: string; email: string }
+    | undefined;
+  if (!target) throw new Error("المستخدم غير موجود");
+
   if (role) {
     db.prepare("UPDATE users SET approval_status = ?, role = ? WHERE id = ?").run(
       approvalStatus,
@@ -1755,6 +1912,152 @@ export function adminUpdateUserApproval(
   } else {
     db.prepare("UPDATE users SET approval_status = ? WHERE id = ?").run(approvalStatus, userId);
   }
+
+  if (typeof extras?.loyaltyPoints === "number") {
+    db.prepare("UPDATE users SET loyalty_points = ? WHERE id = ?").run(extras.loyaltyPoints, userId);
+  }
+  if (extras?.customerTier) {
+    db.prepare("UPDATE users SET customer_tier = ? WHERE id = ?").run(extras.customerTier, userId);
+  }
+  if (extras?.adminNotes !== undefined) {
+    db.prepare("UPDATE users SET admin_notes = ? WHERE id = ?").run(extras.adminNotes || null, userId);
+  }
+
+  db.prepare(
+    "INSERT INTO notifications_log (id, order_id, audience, channel, recipient_target, message_ar, status) VALUES (?, NULL, 'admin', 'whatsapp', '777056495', ?, 'dispatched')"
+  ).run(
+    crypto.randomUUID(),
+    `تحديث حالة حساب العميل (${target.full_name} - ${target.email}): ${
+      approvalStatus === "approved" ? "تم التفعيل" : approvalStatus === "pending" ? "قيد المراجعة" : "تم الإيقاف"
+    }`
+  );
+}
+
+export function updateUserProfile(
+  userId: string,
+  input: {
+    fullName: string;
+    phone?: string | null;
+    defaultCity?: string | null;
+    defaultAddress?: string | null;
+    preferredCurrency: "SAR" | "AED" | "USD";
+  }
+): UserRecord {
+  const db = getDb();
+  db.prepare(
+    "UPDATE users SET full_name = ?, phone = ?, default_city = ?, default_address = ?, preferred_currency = ? WHERE id = ?"
+  ).run(
+    input.fullName.trim(),
+    input.phone?.trim() || null,
+    input.defaultCity?.trim() || null,
+    input.defaultAddress?.trim() || null,
+    input.preferredCurrency,
+    userId
+  );
+
+  const row = db
+    .prepare(
+      "SELECT id, full_name, email, phone, role, COALESCE(approval_status, 'approved') AS approval_status, COALESCE(loyalty_points, 0) AS loyalty_points, default_city, default_address, COALESCE(preferred_currency, 'SAR') AS preferred_currency, COALESCE(customer_tier, 'standard') AS customer_tier, created_at FROM users WHERE id = ?"
+    )
+    .get(userId) as Record<string, unknown>;
+  return { ...row } as unknown as UserRecord;
+}
+
+export function listCustomerAddresses(userId: string): CustomerAddressRecord[] {
+  const db = getDb();
+  return db
+    .prepare(
+      "SELECT * FROM customer_addresses WHERE user_id = ? ORDER BY is_default DESC, created_at DESC"
+    )
+    .all(userId)
+    .map((r) => ({ ...r })) as unknown as CustomerAddressRecord[];
+}
+
+export function upsertCustomerAddress(
+  userId: string,
+  input: {
+    id?: string;
+    label: string;
+    recipientName: string;
+    recipientPhone: string;
+    city: string;
+    addressLine: string;
+    deliveryLat?: number | null;
+    deliveryLng?: number | null;
+    isDefault: boolean;
+  }
+): CustomerAddressRecord {
+  const db = getDb();
+  if (input.isDefault) {
+    db.prepare("UPDATE customer_addresses SET is_default = 0 WHERE user_id = ?").run(userId);
+  }
+  const id = input.id && input.id.length > 3 ? input.id : `addr-${crypto.randomUUID().slice(0, 8)}`;
+  const existing = db
+    .prepare("SELECT id FROM customer_addresses WHERE id = ? AND user_id = ?")
+    .get(id, userId);
+
+  if (existing) {
+    db.prepare(
+      "UPDATE customer_addresses SET label = ?, recipient_name = ?, recipient_phone = ?, city = ?, address_line = ?, delivery_lat = ?, delivery_lng = ?, is_default = ? WHERE id = ? AND user_id = ?"
+    ).run(
+      input.label,
+      input.recipientName,
+      input.recipientPhone,
+      input.city,
+      input.addressLine,
+      input.deliveryLat ?? null,
+      input.deliveryLng ?? null,
+      input.isDefault ? 1 : 0,
+      id,
+      userId
+    );
+  } else {
+    db.prepare(
+      "INSERT INTO customer_addresses (id, user_id, label, recipient_name, recipient_phone, city, address_line, delivery_lat, delivery_lng, is_default) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
+    ).run(
+      id,
+      userId,
+      input.label,
+      input.recipientName,
+      input.recipientPhone,
+      input.city,
+      input.addressLine,
+      input.deliveryLat ?? null,
+      input.deliveryLng ?? null,
+      input.isDefault ? 1 : 0
+    );
+  }
+  const row = db.prepare("SELECT * FROM customer_addresses WHERE id = ?").get(id) as Record<string, unknown>;
+  return { ...row } as unknown as CustomerAddressRecord;
+}
+
+export function deleteCustomerAddress(userId: string, addressId: string) {
+  const db = getDb();
+  db.prepare("DELETE FROM customer_addresses WHERE id = ? AND user_id = ?").run(addressId, userId);
+}
+
+export function listCustomerWishlist(userId: string): string[] {
+  const db = getDb();
+  const rows = db
+    .prepare("SELECT product_id FROM customer_wishlist WHERE user_id = ? ORDER BY created_at DESC")
+    .all(userId) as Array<{ product_id: string }>;
+  return rows.map((r) => r.product_id);
+}
+
+export function toggleCustomerWishlist(userId: string, productId: string): { saved: boolean; wishlist: string[] } {
+  const db = getDb();
+  const exists = db
+    .prepare("SELECT 1 FROM customer_wishlist WHERE user_id = ? AND product_id = ?")
+    .get(userId, productId);
+  if (exists) {
+    db.prepare("DELETE FROM customer_wishlist WHERE user_id = ? AND product_id = ?").run(userId, productId);
+    return { saved: false, wishlist: listCustomerWishlist(userId) };
+  }
+  db.prepare("INSERT OR IGNORE INTO customer_wishlist (user_id, product_id) VALUES (?, ?)").run(
+    userId,
+    productId
+  );
+  return { saved: true, wishlist: listCustomerWishlist(userId) };
 }
 
 export function adminToggleCouponActive(couponId: string, isActive: boolean) {

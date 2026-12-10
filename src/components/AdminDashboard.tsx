@@ -141,7 +141,9 @@ export default function AdminDashboard({ initialUser, categories, occasions }: P
   const [nameAr, setNameAr] = useState("");
   const [nameEn, setNameEn] = useState("");
   const [subtitleAr, setSubtitleAr] = useState("");
+  const [subtitleEn, setSubtitleEn] = useState("");
   const [descriptionAr, setDescriptionAr] = useState("");
+  const [descriptionEn, setDescriptionEn] = useState("");
   const [categoryId, setCategoryId] = useState(categories[0]?.id ?? "cat-oud");
   const [occasionSlug, setOccasionSlug] = useState(
     occasions.find((o) => o.slug !== "all")?.slug ?? "vip"
@@ -151,22 +153,47 @@ export default function AdminDashboard({ initialUser, categories, occasions }: P
   const [compareAtSar, setCompareAtSar] = useState("");
   const [stockQty, setStockQty] = useState("25");
   const [imageUrl, setImageUrl] = useState("/images/sovereign-box.jpg");
+  const [galleryUrls, setGalleryUrls] = useState<string[]>([]);
   const [badgeAr, setBadgeAr] = useState("إصدار جديد");
   const [allowEngraving, setAllowEngraving] = useState(true);
   const [isFeatured, setIsFeatured] = useState(true);
+  const [weightOrSize, setWeightOrSize] = useState("");
+  const [origin, setOrigin] = useState("");
+  const [dimensions, setDimensions] = useState("");
+  const [contentsAr, setContentsAr] = useState("");
+  const [prepTimeAr, setPrepTimeAr] = useState("تجهيز وتغليف فاخر خلال ساعتين");
   const [uploading, setUploading] = useState(false);
   const [submittingProduct, setSubmittingProduct] = useState(false);
 
   // Edit Product Modal State
   const [editingProduct, setEditingProduct] = useState<ProductRecord | null>(null);
   const [editNameAr, setEditNameAr] = useState("");
+  const [editNameEn, setEditNameEn] = useState("");
   const [editSubtitleAr, setEditSubtitleAr] = useState("");
+  const [editSubtitleEn, setEditSubtitleEn] = useState("");
+  const [editDescriptionAr, setEditDescriptionAr] = useState("");
+  const [editDescriptionEn, setEditDescriptionEn] = useState("");
+  const [editCategoryId, setEditCategoryId] = useState("");
+  const [editOccasionSlug, setEditOccasionSlug] = useState("");
+  const [editProductType, setEditProductType] = useState<"single" | "bundle" | "customizable">("customizable");
   const [editPriceSar, setEditPriceSar] = useState("");
   const [editCompareAtSar, setEditCompareAtSar] = useState("");
   const [editStockQty, setEditStockQty] = useState("");
   const [editBadgeAr, setEditBadgeAr] = useState("");
   const [editImageUrl, setEditImageUrl] = useState("");
+  const [editGalleryUrls, setEditGalleryUrls] = useState<string[]>([]);
+  const [editAllowEngraving, setEditAllowEngraving] = useState(false);
+  const [editIsFeatured, setEditIsFeatured] = useState(true);
+  const [editWeightOrSize, setEditWeightOrSize] = useState("");
+  const [editOrigin, setEditOrigin] = useState("");
+  const [editDimensions, setEditDimensions] = useState("");
+  const [editContentsAr, setEditContentsAr] = useState("");
+  const [editPrepTimeAr, setEditPrepTimeAr] = useState("");
   const [savingEdit, setSavingEdit] = useState(false);
+
+  // Customer Management State
+  const [userFilter, setUserFilter] = useState<"all" | "pending" | "approved" | "suspended">("all");
+  const [userSearch, setUserSearch] = useState("");
 
   const showToast = (msg: string) => {
     setToast(msg);
@@ -269,6 +296,33 @@ export default function AdminDashboard({ initialUser, categories, occasions }: P
     }
   }
 
+  async function handleGalleryUpload(
+    e: React.ChangeEvent<HTMLInputElement>,
+    isEdit = false
+  ) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setUploading(true);
+    try {
+      const fd = new FormData();
+      fd.append("file", file);
+      const res = await fetch("/api/admin/upload", { method: "POST", body: fd });
+      const data = await res.json();
+      if (!res.ok) {
+        showToast(data.error || "فشل رفع الصورة");
+        return;
+      }
+      if (isEdit) {
+        setEditGalleryUrls((prev) => [...prev, data.url]);
+      } else {
+        setGalleryUrls((prev) => [...prev, data.url]);
+      }
+      showToast("تمت إضافة الصورة للمعرض!");
+    } finally {
+      setUploading(false);
+    }
+  }
+
   async function handleCreateProduct(e: React.FormEvent) {
     e.preventDefault();
     setSubmittingProduct(true);
@@ -280,7 +334,9 @@ export default function AdminDashboard({ initialUser, categories, occasions }: P
           nameAr,
           nameEn,
           subtitleAr,
+          subtitleEn: subtitleEn.trim() || undefined,
           descriptionAr,
+          descriptionEn: descriptionEn.trim() || undefined,
           categoryId,
           occasionSlug,
           productType,
@@ -288,9 +344,15 @@ export default function AdminDashboard({ initialUser, categories, occasions }: P
           compareAtSar: compareAtSar ? Number(compareAtSar) : null,
           stockQty: Number(stockQty),
           imageUrl,
+          galleryUrls,
           badgeAr: badgeAr.trim() || null,
           allowEngraving,
           isFeatured,
+          weightOrSize: weightOrSize.trim() || undefined,
+          origin: origin.trim() || undefined,
+          dimensions: dimensions.trim() || undefined,
+          contentsAr: contentsAr.trim() || undefined,
+          prepTimeAr: prepTimeAr.trim() || undefined,
         }),
       });
       const data = await res.json();
@@ -298,13 +360,20 @@ export default function AdminDashboard({ initialUser, categories, occasions }: P
         showToast(data.error || "تعذر إضافة المنتج");
         return;
       }
-      showToast(`تمت إضافة "${data.product.name_ar}" إلى متجر ذواتي بنجاح!`);
+      showToast(`تمت إضافة "${data.product.name_ar}" بكل تفاصيله بنجاح!`);
       setNameAr("");
       setNameEn("");
       setSubtitleAr("");
+      setSubtitleEn("");
       setDescriptionAr("");
+      setDescriptionEn("");
       setPriceSar("");
       setCompareAtSar("");
+      setGalleryUrls([]);
+      setWeightOrSize("");
+      setOrigin("");
+      setDimensions("");
+      setContentsAr("");
       await loadAdminData();
       setTab("products");
     } catch {
@@ -327,14 +396,35 @@ export default function AdminDashboard({ initialUser, categories, occasions }: P
   }
 
   function openEditModal(p: ProductRecord) {
+    let attrs: Record<string, unknown> = {};
+    try {
+      attrs = JSON.parse(p.attributes_json || "{}") as Record<string, unknown>;
+    } catch {
+      attrs = {};
+    }
     setEditingProduct(p);
     setEditNameAr(p.name_ar);
+    setEditNameEn(p.name_en);
     setEditSubtitleAr(p.subtitle_ar);
+    setEditSubtitleEn(String(attrs.subtitleEn || ""));
+    setEditDescriptionAr(p.description_ar);
+    setEditDescriptionEn(String(attrs.descriptionEn || ""));
+    setEditCategoryId(p.category_id);
+    setEditOccasionSlug(p.occasion_slug);
+    setEditProductType((p.product_type as "single" | "bundle" | "customizable") || "customizable");
     setEditPriceSar(String(p.price_minor / 100));
     setEditCompareAtSar(p.compare_at_minor ? String(p.compare_at_minor / 100) : "");
     setEditStockQty(String(p.stock_qty));
     setEditBadgeAr(p.badge_ar ?? "");
     setEditImageUrl(p.image_url);
+    setEditGalleryUrls(Array.isArray(attrs.galleryUrls) ? (attrs.galleryUrls as string[]) : []);
+    setEditAllowEngraving(Boolean(attrs.engraving));
+    setEditIsFeatured(p.is_featured === 1);
+    setEditWeightOrSize(String(attrs.weightOrSize || ""));
+    setEditOrigin(String(attrs.origin || ""));
+    setEditDimensions(String(attrs.dimensions || ""));
+    setEditContentsAr(String(attrs.contentsAr || ""));
+    setEditPrepTimeAr(String(attrs.prepTimeAr || ""));
   }
 
   async function handleSaveProductEdit(e: React.FormEvent) {
@@ -347,16 +437,31 @@ export default function AdminDashboard({ initialUser, categories, occasions }: P
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           nameAr: editNameAr,
+          nameEn: editNameEn,
           subtitleAr: editSubtitleAr,
+          subtitleEn: editSubtitleEn,
+          descriptionAr: editDescriptionAr,
+          descriptionEn: editDescriptionEn,
+          categoryId: editCategoryId,
+          occasionSlug: editOccasionSlug,
+          productType: editProductType,
           priceSar: Number(editPriceSar),
           compareAtSar: editCompareAtSar ? Number(editCompareAtSar) : null,
           stockQty: Number(editStockQty),
           badgeAr: editBadgeAr.trim() || null,
           imageUrl: editImageUrl,
+          galleryUrls: editGalleryUrls,
+          allowEngraving: editAllowEngraving,
+          isFeatured: editIsFeatured,
+          weightOrSize: editWeightOrSize,
+          origin: editOrigin,
+          dimensions: editDimensions,
+          contentsAr: editContentsAr,
+          prepTimeAr: editPrepTimeAr,
         }),
       });
       if (res.ok) {
-        showToast("تم تحديث بيانات المنتج بنجاح");
+        showToast("تم تحديث كامل تفاصيل المنتج بنجاح");
         setEditingProduct(null);
         loadAdminData();
       } else {
@@ -453,17 +558,23 @@ export default function AdminDashboard({ initialUser, categories, occasions }: P
 
   async function handleUserApproval(
     userId: string,
-    approvalStatus: "approved" | "pending" | "suspended"
+    approvalStatus: "approved" | "pending" | "suspended",
+    extras?: {
+      role?: "customer" | "courier" | "admin";
+      loyaltyPoints?: number;
+      customerTier?: "standard" | "vip" | "royal";
+      adminNotes?: string | null;
+    }
   ) {
     const res = await fetch("/api/admin/users", {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ userId, approvalStatus }),
+      body: JSON.stringify({ userId, approvalStatus, ...extras }),
     });
     if (res.ok) {
       showToast(
         approvalStatus === "approved"
-          ? "تمت الموافقة وتفعيل الحساب بنجاح!"
+          ? "تم تفعيل/تحديث حساب العميل بنجاح!"
           : "تم تحديث حالة الحساب"
       );
       loadAdminData();
@@ -771,32 +882,122 @@ export default function AdminDashboard({ initialUser, categories, occasions }: P
                 </div>
               </div>
 
-              <div>
-                <label className="block text-xs text-zinc-400 mb-1.5">
-                  عنوان فرعي مختصر *
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={subtitleAr}
-                  onChange={(e) => setSubtitleAr(e.target.value)}
-                  placeholder="زجاجة مسك أبيض نقي مع مبخرة خشبية فاخرة"
-                  className="w-full bg-white/5 border border-white/10 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-[#C8A461]"
-                />
+              <div className="grid sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs text-zinc-400 mb-1.5">
+                    عنوان فرعي مختصر (عربي) *
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={subtitleAr}
+                    onChange={(e) => setSubtitleAr(e.target.value)}
+                    placeholder="زجاجة مسك أبيض نقي مع مبخرة خشبية فاخرة"
+                    className="w-full bg-white/5 border border-white/10 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-[#C8A461]"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs text-zinc-400 mb-1.5">
+                    عنوان فرعي (إنجليزي)
+                  </label>
+                  <input
+                    type="text"
+                    dir="ltr"
+                    value={subtitleEn}
+                    onChange={(e) => setSubtitleEn(e.target.value)}
+                    placeholder="Pure white musk with handcrafted incense burner"
+                    className="w-full bg-white/5 border border-white/10 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-[#C8A461]"
+                  />
+                </div>
               </div>
 
-              <div>
-                <label className="block text-xs text-zinc-400 mb-1.5">
-                  الوصف التفصيلي *
-                </label>
-                <textarea
-                  rows={3}
-                  required
-                  value={descriptionAr}
-                  onChange={(e) => setDescriptionAr(e.target.value)}
-                  placeholder="اكتب وصفاً يبرز فخامة الهدية ومكوناتها..."
-                  className="w-full bg-white/5 border border-white/10 rounded-xl p-3.5 text-sm text-white focus:outline-none focus:border-[#C8A461]"
-                />
+              <div className="grid sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs text-zinc-400 mb-1.5">
+                    الوصف التفصيلي (عربي) *
+                  </label>
+                  <textarea
+                    rows={3}
+                    required
+                    value={descriptionAr}
+                    onChange={(e) => setDescriptionAr(e.target.value)}
+                    placeholder="اكتب وصفاً يبرز فخامة الهدية ومكوناتها..."
+                    className="w-full bg-white/5 border border-white/10 rounded-xl p-3.5 text-sm text-white focus:outline-none focus:border-[#C8A461]"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs text-zinc-400 mb-1.5">
+                    الوصف التفصيلي (إنجليزي)
+                  </label>
+                  <textarea
+                    rows={3}
+                    dir="ltr"
+                    value={descriptionEn}
+                    onChange={(e) => setDescriptionEn(e.target.value)}
+                    placeholder="Detailed luxury description for EN storefront..."
+                    className="w-full bg-white/5 border border-white/10 rounded-xl p-3.5 text-sm text-white focus:outline-none focus:border-[#C8A461]"
+                  />
+                </div>
+              </div>
+
+              <div className="rounded-2xl border border-[#C8A461]/25 bg-black/30 p-4 space-y-3">
+                <p className="text-xs font-bold text-[#F5DFAA]">
+                  المواصفات والتفاصيل الفنية للمنتج
+                </p>
+                <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                  <div>
+                    <label className="block text-[11px] text-zinc-400 mb-1">الوزن / الحجم</label>
+                    <input
+                      type="text"
+                      value={weightOrSize}
+                      onChange={(e) => setWeightOrSize(e.target.value)}
+                      placeholder="100 مل / 1.5 كجم"
+                      className="w-full bg-white/5 border border-white/10 rounded-xl px-3 py-2 text-xs text-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] text-zinc-400 mb-1">المنشأ / الدار</label>
+                    <input
+                      type="text"
+                      value={origin}
+                      onChange={(e) => setOrigin(e.target.value)}
+                      placeholder="السعودية — الرياض"
+                      className="w-full bg-white/5 border border-white/10 rounded-xl px-3 py-2 text-xs text-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] text-zinc-400 mb-1">الأبعاد</label>
+                    <input
+                      type="text"
+                      value={dimensions}
+                      onChange={(e) => setDimensions(e.target.value)}
+                      placeholder="30 × 22 × 12 سم"
+                      className="w-full bg-white/5 border border-white/10 rounded-xl px-3 py-2 text-xs text-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] text-zinc-400 mb-1">مدة التجهيز</label>
+                    <input
+                      type="text"
+                      value={prepTimeAr}
+                      onChange={(e) => setPrepTimeAr(e.target.value)}
+                      placeholder="تجهيز خلال ساعتين"
+                      className="w-full bg-white/5 border border-white/10 rounded-xl px-3 py-2 text-xs text-white"
+                    />
+                  </div>
+                </div>
+                <div>
+                  <label className="block text-[11px] text-zinc-400 mb-1">
+                    محتويات الصندوق / المكونات
+                  </label>
+                  <input
+                    type="text"
+                    value={contentsAr}
+                    onChange={(e) => setContentsAr(e.target.value)}
+                    placeholder="دهن عود معتق + مبخرة كريستال + صندوق جلد + بطاقة إهداء مذهبة"
+                    className="w-full bg-white/5 border border-white/10 rounded-xl px-3 py-2 text-xs text-white"
+                  />
+                </div>
               </div>
 
               <div className="grid sm:grid-cols-3 gap-4">
@@ -961,6 +1162,46 @@ export default function AdminDashboard({ initialUser, categories, occasions }: P
                     </button>
                   ))}
                 </div>
+              </div>
+
+              {/* Multi-image Gallery */}
+              <div className="rounded-2xl border border-white/10 bg-black/30 p-3.5 space-y-2.5">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-bold text-zinc-200">
+                    صور إضافية للمعرض ({galleryUrls.length})
+                  </span>
+                  <label className="text-[11px] text-[#C8A461] hover:underline cursor-pointer">
+                    + إضافة صورة للمعرض
+                    <input
+                      type="file"
+                      accept="image/png,image/jpeg,image/webp,image/svg+xml"
+                      onChange={(e) => handleGalleryUpload(e, false)}
+                      className="hidden"
+                    />
+                  </label>
+                </div>
+                {galleryUrls.length > 0 && (
+                  <div className="flex flex-wrap gap-2">
+                    {galleryUrls.map((gUrl, idx) => (
+                      <div key={`${gUrl}-${idx}`} className="relative group">
+                        <img
+                          src={gUrl}
+                          alt="صورة معرض"
+                          className="w-14 h-14 rounded-lg object-cover border border-white/15"
+                        />
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setGalleryUrls((prev) => prev.filter((_, i) => i !== idx))
+                          }
+                          className="absolute -top-1.5 -left-1.5 w-5 h-5 rounded-full bg-red-600 text-white text-[10px] flex items-center justify-center cursor-pointer"
+                        >
+                          ×
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
 
               <button
@@ -1320,69 +1561,160 @@ export default function AdminDashboard({ initialUser, categories, occasions }: P
           </div>
         )}
 
-        {/* Tab 7: Users & Approvals */}
+        {/* Tab 7: Users, Customer Activation & Saved Profiles */}
         {tab === "users" && (
-          <div className="space-y-3">
-            {usersList.map((u) => (
-              <div
-                key={u.id}
-                className="rounded-2xl border border-white/10 bg-[#111115] p-4 flex flex-wrap items-center justify-between gap-4 text-xs"
-              >
-                <div className="space-y-1">
-                  <div className="flex items-center gap-2">
-                    <span className="font-bold text-white text-sm">{u.full_name}</span>
-                    <span className="px-2.5 py-0.5 rounded-full bg-white/10 text-[#F5DFAA]">
-                      {u.role === "admin"
-                        ? "مدير"
-                        : u.role === "courier"
-                        ? "مندوب توصيل"
-                        : "عميل"}
-                    </span>
-                    <span
-                      className={`px-2.5 py-0.5 rounded-full font-bold ${
-                        u.approval_status === "pending"
-                          ? "bg-amber-950/70 text-[#F5DFAA] border border-[#C8A461]/40"
-                          : u.approval_status === "suspended"
-                          ? "bg-red-950/70 text-red-300"
-                          : "bg-emerald-950/70 text-emerald-300"
-                      }`}
-                    >
-                      {u.approval_status === "pending"
-                        ? "بانتظار الموافقة"
-                        : u.approval_status === "suspended"
-                        ? "موقوف"
-                        : "مفعل ✓"}
-                    </span>
-                  </div>
-                  <p className="text-zinc-400 font-mono">{u.email}</p>
-                </div>
-
-                {u.role !== "admin" || u.email !== "afnan@zawaty.sa" ? (
-                  <div className="flex items-center gap-2">
-                    {u.approval_status !== "approved" && (
-                      <button
-                        onClick={() => handleUserApproval(u.id, "approved")}
-                        className="rounded-xl bg-emerald-600 text-white font-bold px-3.5 py-2 hover:bg-emerald-500 cursor-pointer"
-                      >
-                        موافقة وتفعيل
-                      </button>
-                    )}
-                    {u.approval_status !== "suspended" && (
-                      <button
-                        onClick={() => handleUserApproval(u.id, "suspended")}
-                        className="rounded-xl border border-red-500/30 bg-red-950/30 text-red-300 px-3.5 py-2 hover:bg-red-950/50 cursor-pointer"
-                      >
-                        إيقاف
-                      </button>
-                    )}
-                  </div>
-                ) : (
-                  <span className="text-[11px] text-[#C8A461] font-bold">
-                    المدير العام الأساسي
-                  </span>
-                )}
+          <div className="space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/10 bg-[#111115] p-4">
+              <div className="flex flex-wrap gap-2">
+                {(
+                  [
+                    ["all", "الكل"],
+                    ["approved", "مفعلون"],
+                    ["pending", "بانتظار التفعيل"],
+                    ["suspended", "موقوفون"],
+                  ] as const
+                ).map(([key, label]) => (
+                  <button
+                    key={key}
+                    onClick={() => setUserFilter(key)}
+                    className={`px-3.5 py-1.5 rounded-full text-xs font-bold transition cursor-pointer ${
+                      userFilter === key
+                        ? "bg-[#C8A461] text-[#09090B]"
+                        : "bg-white/5 text-zinc-300 border border-white/10"
+                    }`}
+                  >
+                    {label}
+                  </button>
+                ))}
               </div>
-            ))}
+              <input
+                type="text"
+                value={userSearch}
+                onChange={(e) => setUserSearch(e.target.value)}
+                placeholder="ابحث بالاسم أو البريد أو الجوال..."
+                className="w-full sm:w-72 bg-white/5 border border-white/10 rounded-xl px-3.5 py-2 text-xs text-white focus:outline-none focus:border-[#C8A461]"
+              />
+            </div>
+
+            {usersList
+              .filter((u) =>
+                userFilter === "all" ? true : (u.approval_status ?? "approved") === userFilter
+              )
+              .filter((u) => {
+                if (!userSearch.trim()) return true;
+                const q = userSearch.trim().toLowerCase();
+                return (
+                  u.full_name.toLowerCase().includes(q) ||
+                  u.email.toLowerCase().includes(q) ||
+                  (u.phone || "").toLowerCase().includes(q)
+                );
+              })
+              .map((u) => (
+                <div
+                  key={u.id}
+                  className="rounded-2xl border border-white/10 bg-[#111115] p-5 space-y-3 text-xs"
+                >
+                  <div className="flex flex-wrap items-start justify-between gap-4">
+                    <div className="space-y-1.5">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-bold text-white text-sm">{u.full_name}</span>
+                        <span className="px-2.5 py-0.5 rounded-full bg-white/10 text-[#F5DFAA]">
+                          {u.role === "admin"
+                            ? "مدير"
+                            : u.role === "courier"
+                            ? "مندوب توصيل"
+                            : "عميل"}
+                        </span>
+                        <span
+                          className={`px-2.5 py-0.5 rounded-full font-bold ${
+                            u.approval_status === "pending"
+                              ? "bg-amber-950/70 text-[#F5DFAA] border border-[#C8A461]/40"
+                              : u.approval_status === "suspended"
+                              ? "bg-red-950/70 text-red-300"
+                              : "bg-emerald-950/70 text-emerald-300"
+                          }`}
+                        >
+                          {u.approval_status === "pending"
+                            ? "بانتظار التفعيل"
+                            : u.approval_status === "suspended"
+                            ? "موقوف"
+                            : "مفعل ✓"}
+                        </span>
+                        {u.customer_tier && u.customer_tier !== "standard" && (
+                          <span className="px-2.5 py-0.5 rounded-full bg-[#C8A461]/20 text-[#F5DFAA] border border-[#C8A461]/40 font-bold uppercase">
+                            {u.customer_tier === "royal" ? "👑 عميل ملكي" : "⭐ VIP"}
+                          </span>
+                        )}
+                      </div>
+                      <p className="text-zinc-400 font-mono">
+                        {u.email} {u.phone ? `• ${u.phone}` : ""}
+                      </p>
+                      <div className="flex flex-wrap gap-3 text-[11px] text-zinc-400 pt-1">
+                        <span>الطلبات: <strong className="text-white">{u.orders_count ?? 0}</strong></span>
+                        <span>إجمالي المشتريات: <strong className="text-emerald-400">{formatSar(u.total_spent_minor ?? 0)}</strong></span>
+                        <span>العناوين المحفوظة: <strong className="text-white">{u.addresses_count ?? 0}</strong></span>
+                        <span>المفضلة: <strong className="text-white">{u.wishlist_count ?? 0}</strong></span>
+                        <span>نقاط الولاء: <strong className="text-[#F5DFAA]">{u.loyalty_points ?? 0}</strong></span>
+                        {u.default_city && <span>المدينة: <strong className="text-white">{u.default_city}</strong></span>}
+                      </div>
+                    </div>
+
+                    {u.role !== "admin" || u.email !== "afnan@zawaty.sa" ? (
+                      <div className="flex flex-wrap items-center gap-2">
+                        <select
+                          value={u.customer_tier ?? "standard"}
+                          onChange={(e) =>
+                            handleUserApproval(
+                              u.id,
+                              (u.approval_status as "approved" | "pending" | "suspended") || "approved",
+                              { customerTier: e.target.value as "standard" | "vip" | "royal" }
+                            )
+                          }
+                          className="bg-[#18181D] border border-white/15 rounded-xl px-2.5 py-1.5 text-[11px] text-[#F5DFAA]"
+                        >
+                          <option value="standard">فئة: قياسي</option>
+                          <option value="vip">فئة: VIP</option>
+                          <option value="royal">فئة: ملكي Royal</option>
+                        </select>
+
+                        <button
+                          onClick={() =>
+                            handleUserApproval(
+                              u.id,
+                              (u.approval_status as "approved" | "pending" | "suspended") || "approved",
+                              { loyaltyPoints: (u.loyalty_points ?? 0) + 100 }
+                            )
+                          }
+                          className="rounded-xl border border-[#C8A461]/40 bg-[#C8A461]/10 text-[#F5DFAA] px-3 py-1.5 hover:bg-[#C8A461]/20 cursor-pointer"
+                        >
+                          +100 نقطة
+                        </button>
+
+                        {u.approval_status !== "approved" && (
+                          <button
+                            onClick={() => handleUserApproval(u.id, "approved")}
+                            className="rounded-xl bg-emerald-600 text-white font-bold px-3.5 py-2 hover:bg-emerald-500 cursor-pointer"
+                          >
+                            موافقة وتفعيل
+                          </button>
+                        )}
+                        {u.approval_status !== "suspended" && (
+                          <button
+                            onClick={() => handleUserApproval(u.id, "suspended")}
+                            className="rounded-xl border border-red-500/30 bg-red-950/30 text-red-300 px-3.5 py-2 hover:bg-red-950/50 cursor-pointer"
+                          >
+                            إيقاف
+                          </button>
+                        )}
+                      </div>
+                    ) : (
+                      <span className="text-[11px] text-[#C8A461] font-bold">
+                        المدير العام الأساسي
+                      </span>
+                    )}
+                  </div>
+                </div>
+              ))}
           </div>
         )}
       </main>
@@ -1426,22 +1758,92 @@ export default function AdminDashboard({ initialUser, categories, occasions }: P
             </div>
 
             <div className="space-y-3">
-              <input
-                type="text"
+              <div className="grid sm:grid-cols-2 gap-3">
+                <input
+                  type="text"
+                  required
+                  value={editNameAr}
+                  onChange={(e) => setEditNameAr(e.target.value)}
+                  placeholder="الاسم بالعربية"
+                  className="w-full bg-white/5 border border-white/10 rounded-xl px-3.5 py-2.5 text-sm text-white"
+                />
+                <input
+                  type="text"
+                  required
+                  dir="ltr"
+                  value={editNameEn}
+                  onChange={(e) => setEditNameEn(e.target.value)}
+                  placeholder="English Name"
+                  className="w-full bg-white/5 border border-white/10 rounded-xl px-3.5 py-2.5 text-sm text-white"
+                />
+              </div>
+              <div className="grid sm:grid-cols-2 gap-3">
+                <input
+                  type="text"
+                  required
+                  value={editSubtitleAr}
+                  onChange={(e) => setEditSubtitleAr(e.target.value)}
+                  placeholder="الوصف المختصر (عربي)"
+                  className="w-full bg-white/5 border border-white/10 rounded-xl px-3.5 py-2.5 text-sm text-white"
+                />
+                <input
+                  type="text"
+                  dir="ltr"
+                  value={editSubtitleEn}
+                  onChange={(e) => setEditSubtitleEn(e.target.value)}
+                  placeholder="Short Subtitle (EN)"
+                  className="w-full bg-white/5 border border-white/10 rounded-xl px-3.5 py-2.5 text-sm text-white"
+                />
+              </div>
+              <textarea
+                rows={2}
                 required
-                value={editNameAr}
-                onChange={(e) => setEditNameAr(e.target.value)}
-                placeholder="الاسم بالعربية"
-                className="w-full bg-white/5 border border-white/10 rounded-xl px-3.5 py-2.5 text-sm text-white"
+                value={editDescriptionAr}
+                onChange={(e) => setEditDescriptionAr(e.target.value)}
+                placeholder="الوصف التفصيلي بالعربية"
+                className="w-full bg-white/5 border border-white/10 rounded-xl p-3 text-xs text-white"
               />
-              <input
-                type="text"
-                required
-                value={editSubtitleAr}
-                onChange={(e) => setEditSubtitleAr(e.target.value)}
-                placeholder="الوصف المختصر"
-                className="w-full bg-white/5 border border-white/10 rounded-xl px-3.5 py-2.5 text-sm text-white"
+              <textarea
+                rows={2}
+                dir="ltr"
+                value={editDescriptionEn}
+                onChange={(e) => setEditDescriptionEn(e.target.value)}
+                placeholder="Detailed English Description"
+                className="w-full bg-white/5 border border-white/10 rounded-xl p-3 text-xs text-white"
               />
+
+              <div className="grid grid-cols-3 gap-3">
+                <select
+                  value={editCategoryId}
+                  onChange={(e) => setEditCategoryId(e.target.value)}
+                  className="bg-[#18181D] border border-white/10 rounded-xl px-3 py-2 text-xs text-white"
+                >
+                  {categories.map((c) => (
+                    <option key={c.id} value={c.id}>{c.name_ar}</option>
+                  ))}
+                </select>
+                <select
+                  value={editOccasionSlug}
+                  onChange={(e) => setEditOccasionSlug(e.target.value)}
+                  className="bg-[#18181D] border border-white/10 rounded-xl px-3 py-2 text-xs text-white"
+                >
+                  {occasions.filter((o) => o.slug !== "all").map((o) => (
+                    <option key={o.id} value={o.slug}>{o.name_ar}</option>
+                  ))}
+                </select>
+                <select
+                  value={editProductType}
+                  onChange={(e) =>
+                    setEditProductType(e.target.value as "single" | "bundle" | "customizable")
+                  }
+                  className="bg-[#18181D] border border-white/10 rounded-xl px-3 py-2 text-xs text-white"
+                >
+                  <option value="customizable">قابل للتخصيص</option>
+                  <option value="bundle">باقة / صندوق</option>
+                  <option value="single">مفرد</option>
+                </select>
+              </div>
+
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                 <div>
                   <label className="block text-[11px] text-zinc-400 mb-1">السعر (ر.س)</label>
@@ -1487,6 +1889,92 @@ export default function AdminDashboard({ initialUser, categories, occasions }: P
                   />
                 </div>
               </div>
+
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                <input
+                  type="text"
+                  value={editWeightOrSize}
+                  onChange={(e) => setEditWeightOrSize(e.target.value)}
+                  placeholder="الوزن / الحجم"
+                  className="bg-white/5 border border-white/10 rounded-xl px-3 py-2 text-xs text-white"
+                />
+                <input
+                  type="text"
+                  value={editOrigin}
+                  onChange={(e) => setEditOrigin(e.target.value)}
+                  placeholder="المنشأ / الدار"
+                  className="bg-white/5 border border-white/10 rounded-xl px-3 py-2 text-xs text-white"
+                />
+                <input
+                  type="text"
+                  value={editDimensions}
+                  onChange={(e) => setEditDimensions(e.target.value)}
+                  placeholder="الأبعاد"
+                  className="bg-white/5 border border-white/10 rounded-xl px-3 py-2 text-xs text-white"
+                />
+                <input
+                  type="text"
+                  value={editPrepTimeAr}
+                  onChange={(e) => setEditPrepTimeAr(e.target.value)}
+                  placeholder="مدة التجهيز"
+                  className="bg-white/5 border border-white/10 rounded-xl px-3 py-2 text-xs text-white"
+                />
+              </div>
+              <input
+                type="text"
+                value={editContentsAr}
+                onChange={(e) => setEditContentsAr(e.target.value)}
+                placeholder="محتويات الصندوق / المكونات"
+                className="w-full bg-white/5 border border-white/10 rounded-xl px-3 py-2 text-xs text-white"
+              />
+
+              <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+                <div className="flex flex-wrap gap-4">
+                  <label className="flex items-center gap-2 text-xs text-zinc-300 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={editAllowEngraving}
+                      onChange={(e) => setEditAllowEngraving(e.target.checked)}
+                      className="accent-[#C8A461]"
+                    />
+                    <span>نقش مخصص</span>
+                  </label>
+                  <label className="flex items-center gap-2 text-xs text-zinc-300 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={editIsFeatured}
+                      onChange={(e) => setEditIsFeatured(e.target.checked)}
+                      className="accent-[#C8A461]"
+                    />
+                    <span>منتج مميز</span>
+                  </label>
+                </div>
+                <label className="text-[11px] text-[#C8A461] hover:underline cursor-pointer">
+                  + إضافة صورة للمعرض ({editGalleryUrls.length})
+                  <input
+                    type="file"
+                    accept="image/png,image/jpeg,image/webp,image/svg+xml"
+                    onChange={(e) => handleGalleryUpload(e, true)}
+                    className="hidden"
+                  />
+                </label>
+              </div>
+              {editGalleryUrls.length > 0 && (
+                <div className="flex flex-wrap gap-2">
+                  {editGalleryUrls.map((gUrl, idx) => (
+                    <div key={`${gUrl}-${idx}`} className="relative">
+                      <img src={gUrl} alt="صورة" className="w-12 h-12 rounded-lg object-cover border border-white/15" />
+                      <button
+                        type="button"
+                        onClick={() => setEditGalleryUrls((prev) => prev.filter((_, i) => i !== idx))}
+                        className="absolute -top-1.5 -left-1.5 w-4 h-4 rounded-full bg-red-600 text-white text-[10px] flex items-center justify-center cursor-pointer"
+                      >
+                        ×
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
 
             <div className="flex justify-end gap-2 pt-2">

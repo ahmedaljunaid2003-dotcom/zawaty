@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
   Gift,
@@ -31,11 +31,14 @@ import {
   Trash2,
   Heart,
   FileText,
+  MapPin,
+  RotateCcw,
 } from "lucide-react";
 import TaxInvoiceModal from "./TaxInvoiceModal";
 import type {
   CategoryRecord,
   CouponRecord,
+  CustomerAddressRecord,
   OccasionRecord,
   PackagingOptionRecord,
   ProductRecord,
@@ -165,8 +168,23 @@ export default function ZawatyStorefront({
   const [selectedCategory, setSelectedCategory] = useState<string>("all");
   const [selectedOccasion, setSelectedOccasion] = useState<string>("all");
   const [budgetFilter, setBudgetFilter] = useState<"all" | "under500" | "500to1000" | "over1000">("all");
+  const [sortBy, setSortBy] = useState<"featured" | "price_asc" | "price_desc" | "rating">("featured");
   const [wishlistOnly, setWishlistOnly] = useState(false);
   const [wishlistIds, setWishlistIds] = useState<string[]>([]);
+  const [savedAddresses, setSavedAddresses] = useState<CustomerAddressRecord[]>([]);
+  const [profileFullName, setProfileFullName] = useState(initialUser?.full_name ?? "");
+  const [profilePhone, setProfilePhone] = useState(initialUser?.phone ?? "");
+  const [profileCity, setProfileCity] = useState(initialUser?.default_city ?? "الرياض");
+  const [profileAddress, setProfileAddress] = useState(initialUser?.default_address ?? "");
+  const [profileSaving, setProfileSaving] = useState(false);
+  const [profileMsg, setProfileMsg] = useState<string | null>(null);
+  const [newAddrLabel, setNewAddrLabel] = useState("");
+  const [newAddrName, setNewAddrName] = useState("");
+  const [newAddrPhone, setNewAddrPhone] = useState("");
+  const [newAddrCity, setNewAddrCity] = useState("الرياض");
+  const [newAddrLine, setNewAddrLine] = useState("");
+  const [saveAddressOnCheckout, setSaveAddressOnCheckout] = useState(true);
+  const [activeImageIdx, setActiveImageIdx] = useState(0);
   const [invoiceOrder, setInvoiceOrder] = useState<{
     order_number: string;
     tracking_token: string;
@@ -216,7 +234,7 @@ export default function ZawatyStorefront({
   const [orderSuccess, setOrderSuccess] = useState<OrderConfirmation | null>(null);
 
   const filteredProducts = useMemo(() => {
-    return products.filter((p) => {
+    const list = products.filter((p) => {
       const matchCat = selectedCategory === "all" || p.category_id === selectedCategory;
       const matchOcc = selectedOccasion === "all" || p.occasion_slug === selectedOccasion;
       const matchBudget =
@@ -237,12 +255,151 @@ export default function ZawatyStorefront({
         p.category_name_ar.toLowerCase().includes(q);
       return matchCat && matchOcc && matchBudget && matchWish && matchQuery;
     });
-  }, [products, selectedCategory, selectedOccasion, budgetFilter, wishlistOnly, wishlistIds, searchQuery]);
+    if (sortBy === "price_asc") return [...list].sort((a, b) => a.price_minor - b.price_minor);
+    if (sortBy === "price_desc") return [...list].sort((a, b) => b.price_minor - a.price_minor);
+    if (sortBy === "rating") return [...list].sort((a, b) => b.rating_avg - a.rating_avg);
+    return list;
+  }, [products, selectedCategory, selectedOccasion, budgetFilter, sortBy, wishlistOnly, wishlistIds, searchQuery]);
 
-  function toggleWishlist(productId: string) {
+  useEffect(() => {
+    if (!user) {
+      setSavedAddresses([]);
+      return;
+    }
+    setProfileFullName(user.full_name);
+    setProfilePhone(user.phone ?? "");
+    setProfileCity(user.default_city ?? "الرياض");
+    setProfileAddress(user.default_address ?? "");
+    if (user.preferred_currency) setCurrency(user.preferred_currency);
+
+    Promise.all([
+      fetch("/api/account/addresses").then((r) => (r.ok ? r.json() : null)),
+      fetch("/api/account/wishlist").then((r) => (r.ok ? r.json() : null)),
+    ])
+      .then(([addrData, wishData]) => {
+        if (addrData?.addresses) {
+          setSavedAddresses(addrData.addresses);
+          const def = addrData.addresses.find((a: CustomerAddressRecord) => a.is_default === 1);
+          if (def && !recipientName) {
+            setRecipientName(def.recipient_name);
+            setRecipientPhone(def.recipient_phone);
+            setShippingCity(def.city);
+            setShippingAddress(def.address_line);
+            if (def.delivery_lat) setDeliveryLat(def.delivery_lat);
+            if (def.delivery_lng) setDeliveryLng(def.delivery_lng);
+          }
+        }
+        if (wishData?.wishlist) {
+          setWishlistIds(wishData.wishlist);
+        }
+      })
+      .catch(() => undefined);
+  }, [user]);
+
+  async function toggleWishlist(productId: string) {
+    if (user) {
+      const res = await fetch("/api/account/wishlist", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ productId }),
+      });
+      if (res.ok) {
+        const data = await res.json();
+        setWishlistIds(data.wishlist ?? []);
+        return;
+      }
+    }
     setWishlistIds((prev) =>
       prev.includes(productId) ? prev.filter((id) => id !== productId) : [...prev, productId]
     );
+  }
+
+  async function handleSaveProfile(e: React.FormEvent) {
+    e.preventDefault();
+    setProfileSaving(true);
+    setProfileMsg(null);
+    try {
+      const res = await fetch("/api/account/profile", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          fullName: profileFullName,
+          phone: profilePhone || null,
+          defaultCity: profileCity || null,
+          defaultAddress: profileAddress || null,
+          preferredCurrency: currency,
+        }),
+      });
+      const data = await res.json();
+      if (res.ok && data.user) {
+        setUser(data.user);
+        setProfileMsg("تم حفظ بياناتك في ملفك الشخصي بنجاح ✓");
+      } else {
+        setProfileMsg(data.error || "تعذر حفظ البيانات");
+      }
+    } finally {
+      setProfileSaving(false);
+    }
+  }
+
+  async function handleSaveAddress(e: React.FormEvent) {
+    e.preventDefault();
+    const res = await fetch("/api/account/addresses", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        label: newAddrLabel,
+        recipientName: newAddrName,
+        recipientPhone: newAddrPhone,
+        city: newAddrCity,
+        addressLine: newAddrLine,
+        isDefault: savedAddresses.length === 0,
+      }),
+    });
+    if (res.ok) {
+      const data = await res.json();
+      setSavedAddresses(data.addresses ?? []);
+      setNewAddrLabel("");
+      setNewAddrName("");
+      setNewAddrPhone("");
+      setNewAddrLine("");
+    }
+  }
+
+  async function handleDeleteAddress(id: string) {
+    const res = await fetch(`/api/account/addresses?id=${encodeURIComponent(id)}`, {
+      method: "DELETE",
+    });
+    if (res.ok) {
+      const data = await res.json();
+      setSavedAddresses(data.addresses ?? []);
+    }
+  }
+
+  function applySavedAddress(addr: CustomerAddressRecord) {
+    setRecipientName(addr.recipient_name);
+    setRecipientPhone(addr.recipient_phone);
+    setShippingCity(addr.city);
+    setShippingAddress(addr.address_line);
+    if (addr.delivery_lat) setDeliveryLat(addr.delivery_lat);
+    if (addr.delivery_lng) setDeliveryLng(addr.delivery_lng);
+  }
+
+  function handleReorder(ord: UserOrderRecord) {
+    const nextCart: CartItem[] = [];
+    for (const item of ord.items) {
+      const found = products.find((p) => p.name_ar === item.product_name_ar);
+      if (found) {
+        nextCart.push({ product: found, quantity: item.quantity });
+      }
+    }
+    if (nextCart.length > 0) {
+      setCart(nextCart);
+      setRecipientName(ord.recipient_name);
+      setShippingCity(ord.shipping_city);
+      setIsAccountOpen(false);
+      setIsCartOpen(true);
+    }
   }
 
   const totalItems = useMemo(
@@ -369,6 +526,28 @@ export default function ZawatyStorefront({
 
       setOrderSuccess(data.order);
       setCart([]);
+
+      if (user && saveAddressOnCheckout && !askRecipientAddress && shippingAddress.trim().length >= 3) {
+        fetch("/api/account/addresses", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            label: shippingCity || "عنوان التوصيل",
+            recipientName,
+            recipientPhone,
+            city: shippingCity,
+            addressLine: shippingAddress,
+            deliveryLat,
+            deliveryLng,
+            isDefault: savedAddresses.length === 0,
+          }),
+        })
+          .then((r) => (r.ok ? r.json() : null))
+          .then((addrRes) => {
+            if (addrRes?.addresses) setSavedAddresses(addrRes.addresses);
+          })
+          .catch(() => undefined);
+      }
 
       // Refresh catalog stock from server
       const catRes = await fetch("/api/catalog");
@@ -830,6 +1009,22 @@ export default function ZawatyStorefront({
             <Heart className={`w-3.5 h-3.5 ${wishlistOnly ? "fill-rose-400" : ""}`} />
             <span>المفضلة ({wishlistIds.length})</span>
           </button>
+
+          <div className="mr-auto flex items-center gap-2">
+            <span className="text-[11px] text-zinc-400">ترتيب:</span>
+            <select
+              value={sortBy}
+              onChange={(e) =>
+                setSortBy(e.target.value as "featured" | "price_asc" | "price_desc" | "rating")
+              }
+              className="bg-[#18181D] border border-white/10 rounded-full px-3 py-1.5 text-[11px] text-[#F5DFAA] focus:outline-none focus:border-[#C8A461]"
+            >
+              <option value="featured">المميزة أولاً</option>
+              <option value="price_asc">السعر: من الأقل</option>
+              <option value="price_desc">السعر: من الأعلى</option>
+              <option value="rating">الأعلى تقييماً</option>
+            </select>
+          </div>
         </div>
 
         {/* Product Grid */}
@@ -856,6 +1051,7 @@ export default function ZawatyStorefront({
                   <div
                     onClick={() => {
                       setActiveProduct(product);
+                      setActiveImageIdx(0);
                       setEngravingInput("");
                     }}
                     className="relative h-64 bg-[#0D0D10] overflow-hidden cursor-pointer"
@@ -1103,7 +1299,7 @@ export default function ZawatyStorefront({
                           المستلم: {ord.recipient_name} — {ord.shipping_city}
                         </p>
                         <div className="pt-2 border-t border-white/10 flex justify-between items-center font-bold text-white">
-                          <div className="flex items-center gap-3">
+                          <div className="flex flex-wrap items-center gap-3">
                             <Link
                               href={`/gift/${ord.tracking_token}`}
                               className="text-[11px] text-[#C8A461] hover:underline flex items-center gap-1"
@@ -1119,12 +1315,157 @@ export default function ZawatyStorefront({
                               <FileText className="w-3 h-3" />
                               الفاتورة الضريبية
                             </button>
+                            <button
+                              type="button"
+                              onClick={() => handleReorder(ord)}
+                              className="text-[11px] text-emerald-400 hover:underline flex items-center gap-1 cursor-pointer"
+                            >
+                              <RotateCcw className="w-3 h-3" />
+                              إعادة الطلب
+                            </button>
                           </div>
                           <span className="text-emerald-400">{formatSar(ord.total_minor)}</span>
                         </div>
                       </div>
                     ))
                   )}
+                </div>
+
+                {/* Saved Customer Profile Data */}
+                <div className="space-y-3 pt-3 border-t border-white/10">
+                  <div className="flex items-center justify-between">
+                    <h4 className="text-sm font-bold text-[#F5DFAA] flex items-center gap-1.5">
+                      <ShieldCheck className="w-4 h-4 text-emerald-400" />
+                      بياناتي المحفوظة وتفضيلاتي
+                    </h4>
+                    <span className="text-[10px] px-2.5 py-0.5 rounded-full bg-emerald-950/70 text-emerald-300 border border-emerald-500/30 font-bold">
+                      حساب مفعّل ✓ {user.customer_tier === "royal" ? "• 👑 ملكي" : user.customer_tier === "vip" ? "• ⭐ VIP" : ""}
+                    </span>
+                  </div>
+                  <form onSubmit={handleSaveProfile} className="space-y-2.5">
+                    <div className="grid grid-cols-2 gap-2">
+                      <input
+                        type="text"
+                        required
+                        value={profileFullName}
+                        onChange={(e) => setProfileFullName(e.target.value)}
+                        placeholder="الاسم الكامل"
+                        className="bg-white/5 border border-white/10 rounded-lg px-3 py-2 text-xs text-white"
+                      />
+                      <input
+                        type="tel"
+                        value={profilePhone}
+                        onChange={(e) => setProfilePhone(e.target.value)}
+                        placeholder="رقم الجوال"
+                        className="bg-white/5 border border-white/10 rounded-lg px-3 py-2 text-xs text-white"
+                      />
+                    </div>
+                    <div className="grid grid-cols-2 gap-2">
+                      <input
+                        type="text"
+                        value={profileCity}
+                        onChange={(e) => setProfileCity(e.target.value)}
+                        placeholder="المدينة الافتراضية"
+                        className="bg-white/5 border border-white/10 rounded-lg px-3 py-2 text-xs text-white"
+                      />
+                      <input
+                        type="text"
+                        value={profileAddress}
+                        onChange={(e) => setProfileAddress(e.target.value)}
+                        placeholder="العنوان الافتراضي"
+                        className="bg-white/5 border border-white/10 rounded-lg px-3 py-2 text-xs text-white"
+                      />
+                    </div>
+                    <div className="flex items-center justify-between gap-2">
+                      {profileMsg ? (
+                        <span className="text-[11px] text-emerald-400">{profileMsg}</span>
+                      ) : (
+                        <span className="text-[11px] text-zinc-500">يتم حفظ بياناتك لتسريع الطلبات القادمة</span>
+                      )}
+                      <button
+                        type="submit"
+                        disabled={profileSaving}
+                        className="rounded-lg bg-[#C8A461] text-[#09090B] font-bold px-4 py-1.5 text-xs cursor-pointer"
+                      >
+                        {profileSaving ? "جاري الحفظ..." : "حفظ بياناتي"}
+                      </button>
+                    </div>
+                  </form>
+                </div>
+
+                {/* Saved Address Book */}
+                <div className="space-y-3 pt-3 border-t border-white/10">
+                  <h4 className="text-sm font-bold text-[#F5DFAA] flex items-center gap-1.5">
+                    <MapPin className="w-4 h-4 text-[#C8A461]" />
+                    عناويني المحفوظة ({savedAddresses.length})
+                  </h4>
+                  <form onSubmit={handleSaveAddress} className="grid grid-cols-2 gap-2">
+                    <input
+                      type="text"
+                      required
+                      placeholder="التسمية (المنزل / العمل)"
+                      value={newAddrLabel}
+                      onChange={(e) => setNewAddrLabel(e.target.value)}
+                      className="bg-white/5 border border-white/10 rounded-lg px-2.5 py-2 text-[11px] text-white"
+                    />
+                    <input
+                      type="text"
+                      required
+                      placeholder="اسم المستلم"
+                      value={newAddrName}
+                      onChange={(e) => setNewAddrName(e.target.value)}
+                      className="bg-white/5 border border-white/10 rounded-lg px-2.5 py-2 text-[11px] text-white"
+                    />
+                    <input
+                      type="tel"
+                      required
+                      placeholder="جوال المستلم"
+                      value={newAddrPhone}
+                      onChange={(e) => setNewAddrPhone(e.target.value)}
+                      className="bg-white/5 border border-white/10 rounded-lg px-2.5 py-2 text-[11px] text-white"
+                    />
+                    <input
+                      type="text"
+                      required
+                      placeholder="المدينة"
+                      value={newAddrCity}
+                      onChange={(e) => setNewAddrCity(e.target.value)}
+                      className="bg-white/5 border border-white/10 rounded-lg px-2.5 py-2 text-[11px] text-white"
+                    />
+                    <input
+                      type="text"
+                      required
+                      placeholder="العنوان التفصيلي"
+                      value={newAddrLine}
+                      onChange={(e) => setNewAddrLine(e.target.value)}
+                      className="col-span-2 bg-white/5 border border-white/10 rounded-lg px-2.5 py-2 text-[11px] text-white"
+                    />
+                    <button
+                      type="submit"
+                      className="col-span-2 rounded-lg border border-[#C8A461]/40 bg-[#C8A461]/15 text-[#F5DFAA] font-bold py-2 text-xs cursor-pointer"
+                    >
+                      + حفظ عنوان جديد
+                    </button>
+                  </form>
+                  {savedAddresses.map((addr) => (
+                    <div
+                      key={addr.id}
+                      className="flex items-center justify-between rounded-xl bg-white/5 px-3 py-2 text-xs"
+                    >
+                      <div>
+                        <span className="font-bold text-white">{addr.label}</span>
+                        <span className="text-zinc-400 mx-2">• {addr.recipient_name}</span>
+                        <span className="text-[#C8A461]">{addr.city} — {addr.address_line}</span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteAddress(addr.id)}
+                        className="text-zinc-500 hover:text-red-400 cursor-pointer"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  ))}
                 </div>
 
                 {/* Personal Occasion Reminders */}
@@ -1380,39 +1721,114 @@ export default function ZawatyStorefront({
         </div>
       )}
 
-      {/* Product Detail & Engraving Modal */}
-      {activeProduct && (
+      {/* Product Detail & Specifications Modal */}
+      {activeProduct && (() => {
+        let pAttrs: Record<string, unknown> = {};
+        try {
+          pAttrs = JSON.parse(activeProduct.attributes_json || "{}") as Record<string, unknown>;
+        } catch {
+          pAttrs = {};
+        }
+        const gallery = [
+          activeProduct.image_url,
+          ...(Array.isArray(pAttrs.galleryUrls) ? (pAttrs.galleryUrls as string[]) : []),
+        ].filter(Boolean);
+        const currentPhoto = gallery[activeImageIdx] || activeProduct.image_url;
+        const specs = [
+          { label: "الوزن / الحجم", value: pAttrs.weightOrSize as string | undefined },
+          { label: "المنشأ / الدار", value: pAttrs.origin as string | undefined },
+          { label: "الأبعاد", value: pAttrs.dimensions as string | undefined },
+          { label: "التجهيز والتوصيل", value: pAttrs.prepTimeAr as string | undefined },
+        ].filter((s) => Boolean(s.value));
+
+        return (
         <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-[#111115] border border-[#C8A461]/30 rounded-3xl max-w-2xl w-full overflow-hidden shadow-2xl">
+          <div className="bg-[#121216] border border-[#C8A461]/40 rounded-3xl max-w-3xl w-full overflow-hidden shadow-2xl max-h-[92vh] overflow-y-auto">
             <div className="grid sm:grid-cols-2">
-              <div className="bg-[#0B0B0E] h-72 sm:h-auto">
-                <img
-                  src={activeProduct.image_url}
-                  alt={activeProduct.name_ar}
-                  className="w-full h-full object-cover"
-                />
+              <div className="bg-[#0B0B0E] p-4 flex flex-col gap-3">
+                <div className="h-72 rounded-2xl overflow-hidden bg-black relative">
+                  <img
+                    src={currentPhoto}
+                    alt={activeProduct.name_ar}
+                    className="w-full h-full object-cover"
+                  />
+                  {activeProduct.badge_ar && (
+                    <span className="absolute top-3 right-3 px-3 py-1 rounded-full text-[11px] font-bold bg-[#09090B]/85 text-[#F5DFAA] border border-[#C8A461]/40">
+                      {activeProduct.badge_ar}
+                    </span>
+                  )}
+                </div>
+                {gallery.length > 1 && (
+                  <div className="flex flex-wrap gap-2">
+                    {gallery.map((gUrl, idx) => (
+                      <button
+                        key={`${gUrl}-${idx}`}
+                        type="button"
+                        onClick={() => setActiveImageIdx(idx)}
+                        className={`w-14 h-14 rounded-xl overflow-hidden border-2 cursor-pointer transition ${
+                          activeImageIdx === idx
+                            ? "border-[#C8A461]"
+                            : "border-white/10 opacity-60 hover:opacity-100"
+                        }`}
+                      >
+                        <img src={gUrl} alt="" className="w-full h-full object-cover" />
+                      </button>
+                    ))}
+                  </div>
+                )}
               </div>
               <div className="p-6 flex flex-col">
                 <div className="flex items-start justify-between gap-2 mb-3">
                   <div>
                     <span className="text-xs text-[#C8A461]">
-                      {activeProduct.category_name_ar}
+                      {activeProduct.category_name_ar} • {activeProduct.sku}
                     </span>
                     <h4 className="font-serif text-2xl font-bold text-white mt-0.5">
-                      {activeProduct.name_ar}
+                      {lang === "en" ? activeProduct.name_en : activeProduct.name_ar}
                     </h4>
                   </div>
-                  <button
-                    onClick={() => setActiveProduct(null)}
-                    className="p-1.5 rounded-lg bg-white/5 text-zinc-400 hover:text-white cursor-pointer"
-                  >
-                    <X className="w-4 h-4" />
-                  </button>
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => toggleWishlist(activeProduct.id)}
+                      className="p-1.5 rounded-lg bg-white/5 text-zinc-300 hover:text-rose-400 cursor-pointer"
+                    >
+                      <Heart
+                        className={`w-4 h-4 ${
+                          wishlistIds.includes(activeProduct.id) ? "fill-rose-400 text-rose-400" : ""
+                        }`}
+                      />
+                    </button>
+                    <button
+                      onClick={() => setActiveProduct(null)}
+                      className="p-1.5 rounded-lg bg-white/5 text-zinc-400 hover:text-white cursor-pointer"
+                    >
+                      <X className="w-4 h-4" />
+                    </button>
+                  </div>
                 </div>
 
                 <p className="text-sm text-zinc-300 leading-relaxed mb-4">
                   {activeProduct.description_ar}
                 </p>
+
+                {Boolean(pAttrs.contentsAr) && (
+                  <div className="rounded-xl bg-white/5 border border-white/10 p-3 mb-3 text-xs">
+                    <span className="text-[#F5DFAA] font-bold block mb-1">محتويات الهدية:</span>
+                    <span className="text-zinc-300">{String(pAttrs.contentsAr)}</span>
+                  </div>
+                )}
+
+                {specs.length > 0 && (
+                  <div className="grid grid-cols-2 gap-2 mb-4">
+                    {specs.map((s) => (
+                      <div key={s.label} className="rounded-xl bg-black/40 border border-white/10 p-2.5 text-[11px]">
+                        <span className="text-zinc-500 block">{s.label}</span>
+                        <span className="text-white font-bold">{s.value}</span>
+                      </div>
+                    ))}
+                  </div>
+                )}
 
                 <div className="mb-4">
                   <label className="block text-xs text-zinc-400 mb-1.5">
@@ -1429,15 +1845,23 @@ export default function ZawatyStorefront({
                 </div>
 
                 <div className="mt-auto pt-4 border-t border-white/10 flex items-center justify-between">
-                  <span className="text-xl font-extrabold text-[#F5DFAA]">
-                    {formatSar(activeProduct.price_minor)}
-                  </span>
+                  <div>
+                    <span className="text-xl font-extrabold text-[#F5DFAA] block">
+                      {formatSar(activeProduct.price_minor)}
+                    </span>
+                    <span className="text-[11px] text-emerald-400">
+                      {activeProduct.stock_qty > 0
+                        ? `متوفر (${activeProduct.stock_qty} قطعة)`
+                        : "نفدت الكمية"}
+                    </span>
+                  </div>
                   <button
+                    disabled={activeProduct.stock_qty <= 0}
                     onClick={() => {
                       addToCart(activeProduct, engravingInput.trim() || undefined);
                       setActiveProduct(null);
                     }}
-                    className="rounded-xl bg-gradient-to-r from-[#C8A461] to-[#9E7B3B] text-[#09090B] font-bold text-sm px-5 py-2.5 hover:brightness-110 transition cursor-pointer"
+                    className="rounded-xl bg-gradient-to-r from-[#C8A461] to-[#9E7B3B] text-[#09090B] font-bold text-sm px-5 py-2.5 hover:brightness-110 disabled:opacity-50 transition cursor-pointer"
                   >
                     إضافة للسلة
                   </button>
@@ -1446,7 +1870,8 @@ export default function ZawatyStorefront({
             </div>
           </div>
         </div>
-      )}
+        );
+      })()}
 
       {/* Cart & Gift Studio Drawer */}
       {isCartOpen && (
@@ -1679,6 +2104,25 @@ export default function ZawatyStorefront({
                       <Truck className="w-4 h-4" />
                       بيانات المستلم والتوصيل
                     </p>
+                    {user && savedAddresses.length > 0 && (
+                      <div className="rounded-xl border border-[#C8A461]/25 bg-[#C8A461]/5 p-2.5 space-y-2">
+                        <span className="text-[11px] text-[#F5DFAA] font-bold block">
+                          اختر من عناوينك المحفوظة:
+                        </span>
+                        <div className="flex flex-wrap gap-1.5">
+                          {savedAddresses.map((addr) => (
+                            <button
+                              key={addr.id}
+                              type="button"
+                              onClick={() => applySavedAddress(addr)}
+                              className="px-2.5 py-1 rounded-lg bg-white/5 border border-white/10 hover:border-[#C8A461] text-[11px] text-white cursor-pointer"
+                            >
+                              {addr.label} ({addr.city})
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    )}
                     <div className="grid grid-cols-2 gap-3">
                       <input
                         type="text"
@@ -1737,6 +2181,18 @@ export default function ZawatyStorefront({
                       />
                       <span>لا أعرف العنوان — اسأل المستلم عن موقعه بسرية</span>
                     </label>
+
+                    {user && !askRecipientAddress && (
+                      <label className="flex items-center gap-2 text-xs text-zinc-300 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={saveAddressOnCheckout}
+                          onChange={(e) => setSaveAddressOnCheckout(e.target.checked)}
+                          className="accent-[#C8A461]"
+                        />
+                        <span>حفظ هذا العنوان في ملفي للطلبات القادمة</span>
+                      </label>
+                    )}
 
                     {!askRecipientAddress && (
                       <InteractiveLocationPin
